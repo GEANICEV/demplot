@@ -152,6 +152,11 @@
                     <div><label class="block text-[10px] font-bold text-gray-400 mb-1 uppercase">P3</label><input type="date" id="p3" class="w-full border rounded-lg p-2 text-sm"></div>
                     <div><label class="block text-[10px] font-bold text-gray-400 mb-1 uppercase">P4</label><input type="date" id="p4" class="w-full border rounded-lg p-2 text-sm"></div>
                 </div>
+                <!-- PENAMBAHAN KOLOM P5 DI ANTARMUKA UI -->
+                <div class="grid grid-cols-2 gap-3 mt-3">
+                    <div><label class="block text-[10px] font-bold text-gray-400 mb-1 uppercase">P5</label><input type="date" id="p5" class="w-full border rounded-lg p-2 text-sm"></div>
+                    <div></div>
+                </div>
             </div>
          
             <div class="bg-white p-5 rounded-2xl shadow-sm border border-gray-100">
@@ -457,6 +462,7 @@
                 p2: document.getElementById('p2').value || null,
                 p3: document.getElementById('p3').value || null,
                 p4: document.getElementById('p4').value || null,
+                p5: document.getElementById('p5').value || null, // PENAMBAHAN P5 KE PAYLOAD OFFLINE
                 keterangan: document.getElementById('keterangan').value,
                 last_updated_by: activeUser?.email || "Unknown",
                 created_by: activeUser?.email || "Unknown",
@@ -487,6 +493,7 @@
             document.getElementById('p2').value = '';
             document.getElementById('p3').value = '';
             document.getElementById('p4').value = '';
+            document.getElementById('p5').value = ''; // RESET P5
             document.getElementById('keterangan').value = '';
 
             const slots = document.getElementById('photoGrid').children;
@@ -590,6 +597,7 @@
                         "Tanggal Perlakuan 2": item.p2,
                         "Tanggal Perlakuan 3": item.p3,
                         "Tanggal Perlakuan 4": item.p4,
+                        "Tanggal Perlakuan 5": item.p5, // PENYELARASAN P5 KE SUPABASE
                         "Keterangan": item.keterangan,
                         "last_edited": item.last_updated_by,
                         "created_by": finalCreatedBy
@@ -898,7 +906,7 @@
             const email = document.getElementById('regEmail').value.trim();
             const pass = document.getElementById('regPass').value.trim();
             if (!name || !email || !pass) return alert("Nama, Email, dan Password harus diisi!");
-           
+            
             const { data, error } = await supabaseClient.auth.signUp({ email, password: pass });
             if (error) return alert("Registrasi gagal: " + error.message);
 
@@ -921,6 +929,39 @@
             location.reload();
         }
 
+        function showRegisterForm() {
+            document.getElementById('loginForm').classList.add('hidden');
+            document.getElementById('registerForm').classList.remove('hidden');
+        }
+
+        function showLoginForm() {
+            document.getElementById('registerForm').classList.add('hidden');
+            document.getElementById('loginForm').classList.remove('hidden');
+        }
+
+        // Menampilkan Data Tersimpan Saat Nearby Modal Dipilih
+        function prefillFromExisting(idDemplot) {
+            const record = currentNearbyRecords.find(r => r["ID_Demplot"] === idDemplot);
+            if (!record) return;
+
+            document.getElementById('locationChoiceModal').classList.add('hidden');
+            
+            document.getElementById('idDemplot').value = record["ID_Demplot"] || "";
+            document.getElementById('namaPemilik').value = record["Nama Pemilik Demplot"] || "";
+            document.getElementById('telepon').value = record["Telepon"] || "";
+            document.getElementById('luasan').value = record["Luasan Demplot"] || "";
+            document.getElementById('lokasiGPS').value = record["Lokasi Demplot"] || "";
+            document.getElementById('tglTanam').value = record["Tanggal Tanam"] || "";
+            document.getElementById('p1').value = record["Tanggal Perlakuan 1"] || "";
+            document.getElementById('p2').value = record["Tanggal Perlakuan 2"] || "";
+            document.getElementById('p3').value = record["Tanggal Perlakuan 3"] || "";
+            document.getElementById('p4').value = record["Tanggal Perlakuan 4"] || "";
+            document.getElementById('p5').value = record["Tanggal Perlakuan 5"] || ""; // PREFILL P5
+
+            existingPhotoUrls = record["Foto"] ? record["Foto"].split(',').filter(p => p.trim() !== '') : [];
+            displayExistingPhotos();
+        }
+
         // ==================== INIT ====================
         window.onload = async () => {
             await initDB();
@@ -929,7 +970,7 @@
             await loadProvinces();
             
             if ('serviceWorker' in navigator) {
-                navigator.serviceWorker.register('service-worker.js');
+                navigator.serviceWorker.register('service-worker.js').catch(err => console.log("Service Worker failed", err));
             }
             
             window.addEventListener('online', async () => {
