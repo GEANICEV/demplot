@@ -2,208 +2,316 @@
 <html lang="id">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <title>Monitoring Calsindo</title>
- 
+
     <meta name="apple-mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <meta name="apple-mobile-web-app-title" content="Calsindo">
     <link rel="apple-touch-icon" href="calsindo.jpeg">
     <link rel="manifest" href="manifest.json">
- 
+
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
- 
+
     <style>
-        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap');
-        body { font-family: 'Inter', sans-serif; }
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap');
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            padding-bottom: env(safe-area-inset-bottom);
+            -webkit-tap-highlight-color: transparent;
+        }
+        /* Cegah auto-zoom Safari iOS saat fokus ke input/select */
+        input, select, textarea { font-size: 16px !important; }
+        .safe-top { padding-top: max(0.75rem, env(safe-area-inset-top)); }
         .hidden-view { display: none !important; }
-        .loader { border-top-color: #3498db; animation: spinner 1.5s linear infinite; }
+        .loader { border-top-color: #2563eb; animation: spinner 1s linear infinite; }
         @keyframes spinner { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
     </style>
 </head>
-<body class="bg-gray-50">
+<body class="bg-gray-50 text-gray-800">
 
-    <!-- AUTH VIEW -->
-    <div id="authView" class="min-h-screen flex items-center justify-center p-6">
-        <div class="w-full max-w-sm bg-white rounded-3xl shadow-xl p-8 border border-gray-100">
-            <div id="loginForm">
-                <div class="text-center mb-8">
-                    <img src="calsindo.jpeg" class="h-20 mx-auto mb-4 object-contain" alt="Logo Calsindo">
-                    <h2 class="text-2xl font-bold text-gray-800">Aplikasi Demplot Calsindo</h2>
-                </div>
-                <div class="space-y-4">
-                    <input type="email" id="authEmail" placeholder="Email" class="w-full border rounded-xl p-4 text-sm">
-                    <input type="password" id="authPass" placeholder="Password" class="w-full border rounded-xl p-4 text-sm">
-                    <button onclick="handleLogin()" class="w-full bg-blue-600 text-white font-bold py-4 rounded-xl">LOGIN</button>
-                    <p class="text-center text-sm text-gray-600">
-                        Belum punya akun?
-                        <span onclick="showRegisterForm()" class="text-blue-600 font-semibold cursor-pointer">Daftar di sini</span>
-                    </p>
-                </div>
+    <!-- ==================== AUTH VIEW ==================== -->
+    <div id="authView" class="min-h-screen flex items-center justify-center p-5 hidden-view">
+        <div class="w-full max-w-sm bg-white rounded-3xl shadow-xl p-7 border border-gray-100">
+            <div class="text-center mb-6">
+                <img src="calsindo.jpeg" onerror="this.onerror=null;this.src='https://adlsyyualatelwwkftyf.supabase.co/storage/v1/object/public/assets/calsindo.jpg'" class="h-20 mx-auto mb-3 object-contain" alt="Logo Calsindo">
+                <h2 id="authTitle" class="text-xl font-bold text-gray-800">Aplikasi Demplot Calsindo</h2>
             </div>
-            <div id="registerForm" class="hidden">
-                <div class="text-center mb-8">
-                    <img src="calsindo.jpeg" class="h-20 mx-auto mb-4 object-contain" alt="Logo Calsindo">
-                    <h2 class="text-2xl font-bold text-gray-800">Daftar Akun Baru</h2>
+
+            <!-- FORM LOGIN -->
+            <div id="loginForm" class="space-y-3.5">
+                <input type="email" id="authEmail" placeholder="Email" autocomplete="email" onkeydown="if(event.key==='Enter')handleLogin()" class="w-full border border-gray-300 rounded-xl p-3.5 outline-none focus:border-blue-500">
+                <input type="password" id="authPass" placeholder="Password" autocomplete="current-password" onkeydown="if(event.key==='Enter')handleLogin()" class="w-full border border-gray-300 rounded-xl p-3.5 outline-none focus:border-blue-500">
+                <div class="text-right -mt-1">
+                    <button type="button" onclick="switchAuthView('forgot')" class="text-xs font-semibold text-blue-600 hover:underline">Lupa password?</button>
                 </div>
-                <div class="space-y-4">
-                    <input type="text" id="regName" placeholder="Nama Lengkap" class="w-full border rounded-xl p-4 text-sm">
-                    <input type="email" id="regEmail" placeholder="Email" class="w-full border rounded-xl p-4 text-sm">
-                    <input type="password" id="regPass" placeholder="Password" class="w-full border rounded-xl p-4 text-sm">
-                    <button onclick="handleRegister()" class="w-full bg-emerald-600 text-white font-bold py-4 rounded-xl">DAFTAR</button>
-                    <p class="text-center text-sm text-gray-600">
-                        Sudah punya akun?
-                        <span onclick="showLoginForm()" class="text-blue-600 font-semibold cursor-pointer">Login di sini</span>
-                    </p>
-                </div>
+                <button id="btnLogin" onclick="handleLogin()" class="w-full bg-blue-600 active:bg-blue-700 text-white font-bold py-3.5 rounded-xl transition">LOGIN</button>
+                <p class="text-center text-sm text-gray-600 pt-1">
+                    Belum punya akun?
+                    <button type="button" onclick="switchAuthView('register')" class="text-blue-600 font-semibold">Daftar di sini</button>
+                </p>
             </div>
+
+            <!-- FORM REGISTER -->
+            <div id="registerForm" class="space-y-3.5 hidden">
+                <input type="text" id="regName" placeholder="Nama Lengkap" autocomplete="name" class="w-full border border-gray-300 rounded-xl p-3.5 outline-none focus:border-emerald-500">
+                <input type="email" id="regEmail" placeholder="Email" autocomplete="email" class="w-full border border-gray-300 rounded-xl p-3.5 outline-none focus:border-emerald-500">
+                <input type="password" id="regPass" placeholder="Password (min. 6 karakter)" autocomplete="new-password" onkeydown="if(event.key==='Enter')handleRegister()" class="w-full border border-gray-300 rounded-xl p-3.5 outline-none focus:border-emerald-500">
+                <button id="btnRegister" onclick="handleRegister()" class="w-full bg-emerald-600 active:bg-emerald-700 text-white font-bold py-3.5 rounded-xl transition">DAFTAR</button>
+                <p class="text-center text-sm text-gray-600 pt-1">
+                    Sudah punya akun?
+                    <button type="button" onclick="switchAuthView('login')" class="text-blue-600 font-semibold">Login di sini</button>
+                </p>
+            </div>
+
+            <!-- FORM LUPA PASSWORD -->
+            <div id="forgotForm" class="space-y-3.5 hidden">
+                <p class="text-xs text-gray-500 text-center leading-relaxed">Masukkan email terdaftar Anda. Tautan untuk membuat password baru akan dikirim ke email tersebut.</p>
+                <input type="email" id="forgotEmail" placeholder="Email Terdaftar" autocomplete="email" onkeydown="if(event.key==='Enter')handleForgotPassword()" class="w-full border border-gray-300 rounded-xl p-3.5 outline-none focus:border-orange-500">
+                <button id="btnSendReset" onclick="handleForgotPassword()" class="w-full bg-orange-600 active:bg-orange-700 text-white font-bold py-3.5 rounded-xl transition">KIRIM LINK RESET</button>
+                <button type="button" onclick="switchAuthView('login')" class="w-full bg-gray-200 text-gray-700 font-bold py-3 rounded-xl text-sm">Kembali ke Login</button>
+            </div>
+
+            <!-- FORM BUAT PASSWORD BARU -->
+            <div id="resetForm" class="space-y-3.5 hidden">
+                <p id="resetAccountInfo" class="text-xs text-gray-500 text-center leading-relaxed">Masukkan password baru untuk akun Anda (minimal 6 karakter).</p>
+                <input type="password" id="resetNewPass" placeholder="Password Baru (min. 6 karakter)" autocomplete="new-password" class="w-full border border-gray-300 rounded-xl p-3.5 outline-none focus:border-emerald-500">
+                <input type="password" id="resetConfirmPass" placeholder="Konfirmasi Password Baru" autocomplete="new-password" onkeydown="if(event.key==='Enter')handleUpdatePassword()" class="w-full border border-gray-300 rounded-xl p-3.5 outline-none focus:border-emerald-500">
+                <label class="flex items-center gap-2 text-xs text-gray-600 cursor-pointer select-none">
+                    <input type="checkbox" id="chkShowResetPass" onchange="toggleResetPassVisibility()" class="w-4 h-4">
+                    <span>Tampilkan password</span>
+                </label>
+                <button id="btnUpdatePass" onclick="handleUpdatePassword()" class="w-full bg-emerald-600 active:bg-emerald-700 text-white font-bold py-3.5 rounded-xl transition">SIMPAN PASSWORD BARU</button>
+                <button type="button" onclick="cancelResetPassword()" class="w-full bg-gray-200 text-gray-700 font-bold py-3 rounded-xl text-sm">Batal</button>
+            </div>
+
+            <div id="authMsg" class="hidden mt-4 text-xs font-semibold rounded-xl p-3 text-center leading-relaxed"></div>
         </div>
     </div>
 
-    <!-- APP VIEW -->
-    <div id="appView" class="hidden-view">
-        <header class="bg-white border-b sticky top-0 z-50 px-4 py-3 flex justify-between items-center shadow-sm">
-            <div class="flex items-center gap-3">
-                <img src="calsindo.jpeg" class="h-9 object-contain" alt="Logo">
-                <div>
-                    <h1 class="font-bold text-base">Monitoring Calsindo</h1>
-                    <p id="userNameDisplay" class="text-[10px] text-blue-600 font-bold">User: Petugas</p>
+    <!-- ==================== APP VIEW ==================== -->
+    <div id="appView" class="hidden-view pb-8">
+        <header class="bg-white border-b sticky top-0 z-50 px-4 pb-3 safe-top flex justify-between items-center shadow-sm">
+            <div class="flex items-center gap-2.5 min-w-0">
+                <img src="calsindo.jpeg" onerror="this.onerror=null;this.src='https://adlsyyualatelwwkftyf.supabase.co/storage/v1/object/public/assets/calsindo.jpg'" class="h-9 w-9 object-contain shrink-0" alt="Logo">
+                <div class="min-w-0">
+                    <h1 class="font-bold text-base leading-tight truncate">Monitoring Calsindo</h1>
+                    <p id="userNameDisplay" class="text-[11px] text-blue-600 font-bold truncate">User: Memuat...</p>
                 </div>
             </div>
-            <div class="flex items-center gap-2">
-                <button onclick="manualSync()" class="relative flex items-center justify-center w-10 h-10">
-                    <i class="fas fa-cloud-upload-alt text-2xl" id="syncIcon"></i>
-                    <span id="pendingBadge" class="absolute -top-1 -right-1 bg-red-500 text-white text-[10px] font-bold px-1.5 rounded-full hidden">0</span>
+            <div class="flex items-center gap-1 shrink-0">
+                <button type="button" onclick="openDraftModal()" aria-label="Data Tertunda" class="relative flex items-center justify-center w-10 h-10 rounded-full active:bg-gray-100">
+                    <i class="fas fa-cloud-upload-alt text-2xl text-gray-400" id="syncIcon"></i>
+                    <span id="pendingBadge" class="absolute top-0.5 right-0 bg-red-600 text-white text-[10px] font-bold min-w-[18px] h-[18px] flex items-center justify-center px-1 rounded-full hidden">0</span>
                 </button>
-                <button onclick="handleLogout()"><i class="fas fa-sign-out-alt text-xl"></i></button>
+                <button type="button" onclick="handleLogout()" aria-label="Keluar" class="flex items-center justify-center w-10 h-10 rounded-full active:bg-gray-100 text-gray-500">
+                    <i class="fas fa-sign-out-alt text-xl"></i>
+                </button>
             </div>
         </header>
-     
-        <main class="max-w-md mx-auto p-4 space-y-5">
+
+        <main class="max-w-md mx-auto p-4 space-y-4">
             <div class="text-center">
-                <img src="calsindo.jpeg" class="h-20 mx-auto mb-2" alt="Logo">
+                <img src="calsindo.jpeg" onerror="this.onerror=null;this.src='https://adlsyyualatelwwkftyf.supabase.co/storage/v1/object/public/assets/calsindo.jpg'" class="h-20 mx-auto object-contain" alt="Logo">
             </div>
-         
-            <button onclick="detectGPS()" class="w-full bg-emerald-600 text-white font-bold py-4 rounded-2xl flex justify-center items-center gap-3">
-                <i class="fas fa-location-crosshairs text-xl"></i> DETEKSI LOKASI &amp; ID OTOMATIS
+
+            <button type="button" onclick="detectGPS()" class="w-full bg-emerald-600 active:bg-emerald-700 text-white font-bold py-3.5 rounded-2xl shadow-sm flex justify-center items-center gap-2.5 text-sm">
+                <i class="fas fa-location-crosshairs text-lg"></i>
+                <span>DETEKSI LOKASI &amp; ID OTOMATIS</span>
             </button>
-         
+
             <!-- WILAYAH -->
-            <div class="bg-white p-4 rounded-2xl shadow-sm border border-gray-100 space-y-4">
+            <div class="bg-white p-4 rounded-2xl shadow-sm border border-gray-100 space-y-3">
                 <div class="grid grid-cols-2 gap-3">
                     <div>
                         <label class="block text-[10px] font-bold text-gray-400 mb-1 uppercase">Provinsi</label>
-                        <select id="selProvinsi" onchange="loadCities(this.value)" class="w-full border rounded-lg p-2 text-sm h-10 outline-none"></select>
+                        <select id="selProvinsi" onchange="onProvinceChanged(this.value)" class="w-full border border-gray-300 rounded-xl px-2.5 h-11 bg-white outline-none focus:border-blue-500"></select>
                     </div>
                     <div>
                         <label class="block text-[10px] font-bold text-gray-400 mb-1 uppercase">Kota/Kab</label>
-                        <select id="selKota" onchange="loadDistricts(this.value)" class="w-full border rounded-lg p-2 text-sm h-10 outline-none"></select>
+                        <select id="selKota" onchange="onCityChanged(this.value)" class="w-full border border-gray-300 rounded-xl px-2.5 h-11 bg-white outline-none focus:border-blue-500">
+                            <option value="">Pilih Prov Dulu</option>
+                        </select>
                     </div>
                 </div>
                 <div>
                     <label class="block text-[10px] font-bold text-gray-400 mb-1 uppercase">Kecamatan</label>
-                    <select id="selKecamatan" onchange="generateIDManual()" class="w-full border rounded-lg p-2 text-sm h-10 outline-none"></select>
+                    <select id="selKecamatan" onchange="onDistrictChanged()" class="w-full border border-gray-300 rounded-xl px-2.5 h-11 bg-white outline-none focus:border-blue-500">
+                        <option value="">Pilih Kota Dulu</option>
+                    </select>
                 </div>
             </div>
-         
+
             <!-- FORM DATA -->
-            <div class="bg-white p-5 rounded-2xl shadow-sm border border-gray-100 space-y-4">
+            <div class="bg-white p-4 rounded-2xl shadow-sm border border-gray-100 space-y-3.5">
                 <div>
                     <label class="block text-[10px] font-bold text-gray-400 mb-1 uppercase">ID Demplot (Auto)</label>
-                    <input type="text" id="idDemplot" readonly class="w-full border rounded-xl p-3 text-sm font-mono font-bold tracking-tighter">
+                    <input type="text" id="idDemplot" readonly placeholder="Otomatis dari lokasi/wilayah" class="w-full border border-gray-300 bg-gray-100 text-gray-700 rounded-xl p-3 font-mono font-bold tracking-tight outline-none">
                 </div>
                 <div>
                     <label class="block text-[10px] font-bold text-gray-400 mb-1 uppercase">Nama Pemilik</label>
-                    <input type="text" id="namaPemilik" class="w-full border rounded-xl p-3 text-sm">
+                    <input type="text" id="namaPemilik" placeholder="Nama pemilik lahan" class="w-full border border-gray-300 rounded-xl p-3 outline-none focus:border-blue-500">
+                </div>
+                <div>
+                    <label class="block text-[10px] font-bold text-gray-400 mb-1 uppercase">No. Telepon</label>
+                    <input type="tel" id="telepon" placeholder="08xxxxxxxxxx" class="w-full border border-gray-300 rounded-xl p-3 outline-none focus:border-blue-500">
                 </div>
                 <div class="grid grid-cols-2 gap-3">
                     <div>
-                        <label class="block text-[10px] font-bold text-gray-400 mb-1 uppercase">Telepon</label>
-                        <input type="tel" id="telepon" class="w-full border rounded-xl p-3 text-sm">
+                        <label class="block text-[10px] font-bold text-gray-400 mb-1 uppercase">Luasan (Ha)</label>
+                        <input type="text" id="luasan" inputmode="decimal" placeholder="0.15" oninput="this.value=filterDecimalInput(this.value)" class="w-full border border-gray-300 rounded-xl p-3 outline-none focus:border-blue-500">
                     </div>
                     <div>
-                        <label class="block text-[10px] font-bold text-gray-400 mb-1 uppercase">Luasan (Ha)</label>
-                        <input type="number" step="0.01" id="luasan" class="w-full border rounded-xl p-3 text-sm">
+                        <label class="block text-[10px] font-bold text-gray-400 mb-1 uppercase">Potensi Lahan (Ha)</label>
+                        <input type="text" id="luasPotensi" inputmode="decimal" placeholder="2.0" oninput="this.value=filterDecimalInput(this.value)" class="w-full border border-gray-300 rounded-xl p-3 outline-none focus:border-blue-500">
                     </div>
                 </div>
                 <div>
                     <label class="block text-[10px] font-bold text-gray-400 mb-1 uppercase">Lokasi GPS</label>
-                    <input type="text" id="lokasiGPS" readonly class="w-full border rounded-xl p-3 text-[10px] text-blue-600 underline overflow-hidden text-ellipsis">
+                    <div class="relative flex items-center">
+                        <input type="text" id="lokasiGPS" placeholder="https://maps.google.com/?q=..." class="w-full border border-gray-300 rounded-xl p-3 pr-11 text-blue-600 outline-none focus:border-blue-500">
+                        <button type="button" onclick="detectGPS()" aria-label="Deteksi GPS" class="absolute right-2 w-8 h-8 flex items-center justify-center text-gray-500 active:text-emerald-600">
+                            <i class="fas fa-crosshairs text-lg"></i>
+                        </button>
+                    </div>
                 </div>
             </div>
-         
+
             <!-- FOTO -->
-            <div class="bg-white p-5 rounded-2xl shadow-sm border border-gray-100">
+            <div class="bg-white p-4 rounded-2xl shadow-sm border border-gray-100">
                 <label class="block text-[10px] font-bold text-gray-400 mb-3 uppercase">Foto Dokumentasi (Maks 4)</label>
                 <div id="photoGrid" class="grid grid-cols-4 gap-2"></div>
             </div>
-         
+
             <!-- TANGGAL -->
-            <div class="bg-white p-5 rounded-2xl shadow-sm border border-gray-100 space-y-4">
+            <div class="bg-white p-4 rounded-2xl shadow-sm border border-gray-100 space-y-3">
                 <div>
                     <label class="block text-[10px] font-bold text-gray-400 mb-1 uppercase">Tanggal Tanam</label>
-                    <input type="date" id="tglTanam" class="w-full border rounded-xl p-3 text-sm">
+                    <input type="date" id="tglTanam" class="w-full border border-gray-300 rounded-xl p-2.5 bg-white outline-none focus:border-blue-500">
                 </div>
                 <div class="grid grid-cols-2 gap-3">
-                    <div><label class="block text-[10px] font-bold text-gray-400 mb-1 uppercase">P1</label><input type="date" id="p1" class="w-full border rounded-lg p-2 text-sm"></div>
-                    <div><label class="block text-[10px] font-bold text-gray-400 mb-1 uppercase">P2</label><input type="date" id="p2" class="w-full border rounded-lg p-2 text-sm"></div>
-                    <div><label class="block text-[10px] font-bold text-gray-400 mb-1 uppercase">P3</label><input type="date" id="p3" class="w-full border rounded-lg p-2 text-sm"></div>
-                    <div><label class="block text-[10px] font-bold text-gray-400 mb-1 uppercase">P4</label><input type="date" id="p4" class="w-full border rounded-lg p-2 text-sm"></div>
-                </div>
-                <!-- PENAMBAHAN KOLOM P5 DI ANTARMUKA UI -->
-                <div class="grid grid-cols-2 gap-3 mt-3">
-                    <div><label class="block text-[10px] font-bold text-gray-400 mb-1 uppercase">P5</label><input type="date" id="p5" class="w-full border rounded-lg p-2 text-sm"></div>
+                    <div>
+                        <label class="block text-[10px] font-bold text-gray-400 mb-1 uppercase">P1</label>
+                        <input type="date" id="p1" class="w-full border border-gray-300 rounded-xl p-2 bg-white outline-none focus:border-blue-500">
+                    </div>
+                    <div>
+                        <label class="block text-[10px] font-bold text-gray-400 mb-1 uppercase">P2</label>
+                        <input type="date" id="p2" class="w-full border border-gray-300 rounded-xl p-2 bg-white outline-none focus:border-blue-500">
+                    </div>
+                    <div>
+                        <label class="block text-[10px] font-bold text-gray-400 mb-1 uppercase">P3</label>
+                        <input type="date" id="p3" class="w-full border border-gray-300 rounded-xl p-2 bg-white outline-none focus:border-blue-500">
+                    </div>
+                    <div>
+                        <label class="block text-[10px] font-bold text-gray-400 mb-1 uppercase">P4</label>
+                        <input type="date" id="p4" class="w-full border border-gray-300 rounded-xl p-2 bg-white outline-none focus:border-blue-500">
+                    </div>
+                    <div>
+                        <label class="block text-[10px] font-bold text-gray-400 mb-1 uppercase">P5</label>
+                        <input type="date" id="p5" class="w-full border border-gray-300 rounded-xl p-2 bg-white outline-none focus:border-blue-500">
+                    </div>
                     <div></div>
                 </div>
             </div>
-         
-            <div class="bg-white p-5 rounded-2xl shadow-sm border border-gray-100">
+
+            <!-- KETERANGAN -->
+            <div class="bg-white p-4 rounded-2xl shadow-sm border border-gray-100">
                 <label class="block text-[10px] font-bold text-gray-400 mb-1 uppercase">Keterangan</label>
-                <textarea id="keterangan" rows="3" class="w-full border rounded-xl p-3 text-sm"></textarea>
+                <textarea id="keterangan" rows="3" placeholder="Catatan kondisi tanaman, pH tanah, dll..." class="w-full border border-gray-300 rounded-xl p-3 outline-none focus:border-blue-500"></textarea>
             </div>
-         
-            <button onclick="submitData()" class="w-full bg-blue-600 text-white font-bold py-5 rounded-3xl">SIMPAN DATA</button>
+
+            <!-- AKSI -->
+            <div class="space-y-2 pt-1">
+                <button id="btnSubmitData" type="button" onclick="submitData()" class="w-full bg-blue-600 active:bg-blue-700 text-white font-bold py-4 rounded-2xl shadow-sm transition">SIMPAN DATA &amp; UPLOAD</button>
+                <button type="button" onclick="createNewAtCurrentLocation()" class="w-full text-blue-600 font-semibold py-2.5 text-sm">Buat Baru di Lokasi Ini</button>
+            </div>
         </main>
     </div>
 
-    <!-- LOADING -->
-    <div id="loadingOverlay" class="fixed inset-0 bg-black/70 hidden z-[100] flex items-center justify-center">
-        <div class="loader w-14 h-14 border-4 border-gray-200 border-t-blue-500 rounded-full animate-spin"></div>
-    </div>
-
-    <!-- MODAL LOKASI -->
-    <div id="locationChoiceModal" class="fixed inset-0 bg-black/70 hidden z-[200] flex items-center justify-center p-4">
-        <div class="bg-white rounded-3xl max-w-sm w-full p-6">
-            <h3 class="font-bold text-xl mb-4">Pilih Lahan</h3>
-            <div id="nearbyList" class="space-y-2 mb-4 max-h-64 overflow-auto"></div>
-            <button onclick="chooseCreateNew()" class="w-full bg-gray-200 py-3 rounded-2xl font-bold">Buat Lokasi Baru</button>
+    <!-- ==================== LOADING OVERLAY ==================== -->
+    <div id="loadingOverlay" class="fixed inset-0 bg-black/60 hidden z-[500] flex items-center justify-center p-6">
+        <div class="bg-white rounded-2xl px-6 py-5 shadow-xl flex flex-col items-center max-w-xs w-full text-center">
+            <div class="loader w-11 h-11 border-4 border-gray-200 rounded-full mb-3"></div>
+            <p id="loadingText" class="text-sm font-semibold text-gray-700">Memproses...</p>
         </div>
     </div>
 
-    <!-- MODAL PILIHAN FOTO -->
-    <div id="photoSourceModal" class="fixed inset-0 bg-black/60 hidden z-[300] flex items-end justify-center">
-        <div class="bg-white w-full max-w-md rounded-t-3xl p-6">
+    <!-- ==================== MODAL PILIH LOKASI (>1 MATCH) ==================== -->
+    <div id="locationChoiceModal" class="fixed inset-0 bg-black/70 hidden z-[200] flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-sm w-full p-5 shadow-xl">
+            <h3 class="font-bold text-lg text-gray-800 mb-1">Beberapa Demplot Ditemukan</h3>
+            <p class="text-xs text-gray-500 mb-3">Pilih demplot yang sesuai dengan lokasi saat ini (radius 50m).</p>
+            <div id="nearbyList" class="space-y-2 mb-4 max-h-72 overflow-y-auto"></div>
+            <div class="flex gap-2">
+                <button type="button" onclick="chooseCreateNew()" class="flex-1 bg-emerald-600 text-white py-3 rounded-xl font-bold text-xs">Buat Lokasi Baru</button>
+                <button type="button" onclick="closeLocationModal()" class="px-4 bg-gray-200 text-gray-700 py-3 rounded-xl font-bold text-xs">Tutup</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== MODAL DRAFT / DATA TERTUNDA ==================== -->
+    <div id="draftModal" class="fixed inset-0 bg-black/70 hidden z-[250] flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-sm w-full p-5 shadow-xl">
+            <h3 class="font-bold text-lg text-red-600 mb-1">Data Tertunda (Draft Offline)</h3>
+            <p id="draftSummaryText" class="text-xs text-gray-500 mb-3"></p>
+            <div id="draftList" class="space-y-2 mb-4 max-h-72 overflow-y-auto"></div>
+            <div class="flex flex-col gap-2">
+                <button id="btnRetrySyncAll" type="button" onclick="retrySyncAllFromModal()" class="w-full bg-emerald-600 text-white py-3 rounded-xl font-bold text-sm hidden">Coba Upload Ulang Semua</button>
+                <button type="button" onclick="closeDraftModal()" class="w-full bg-gray-200 text-gray-700 py-2.5 rounded-xl font-bold text-sm">Tutup</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== MODAL EDIT LUAS & POTENSI DRAFT ==================== -->
+    <div id="editDraftModal" class="fixed inset-0 bg-black/75 hidden z-[260] flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-sm w-full p-5 shadow-xl space-y-3">
+            <h3 id="editDraftTitle" class="font-bold text-base text-gray-800">Edit Luas &amp; Potensi</h3>
+            <div>
+                <label class="block text-[10px] font-bold text-gray-400 mb-1 uppercase">Luasan Demplot (Ha)</label>
+                <input type="text" id="tempEditLuas" inputmode="decimal" oninput="this.value=filterDecimalInput(this.value)" class="w-full border border-gray-300 rounded-xl p-3 outline-none focus:border-blue-500">
+            </div>
+            <div>
+                <label class="block text-[10px] font-bold text-gray-400 mb-1 uppercase">Potensi Lahan (Ha)</label>
+                <input type="text" id="tempEditPotensi" inputmode="decimal" oninput="this.value=filterDecimalInput(this.value)" class="w-full border border-gray-300 rounded-xl p-3 outline-none focus:border-blue-500">
+            </div>
+            <div class="flex gap-2 pt-2">
+                <button type="button" onclick="saveDraftEdit()" class="flex-1 bg-blue-600 text-white py-3 rounded-xl font-bold text-sm">Simpan</button>
+                <button type="button" onclick="closeEditDraftModal()" class="px-4 bg-gray-200 text-gray-700 py-3 rounded-xl font-bold text-sm">Batal</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== MODAL DETAIL ERROR ==================== -->
+    <div id="errorModal" class="fixed inset-0 bg-black/75 hidden z-[400] flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-sm w-full p-5 shadow-xl">
+            <h3 class="font-bold text-lg text-red-600 mb-2">Terjadi Kesalahan</h3>
+            <div id="errorModalText" class="text-xs text-gray-700 bg-red-50 border border-red-200 rounded-xl p-3 max-h-60 overflow-y-auto whitespace-pre-wrap break-words font-mono mb-4"></div>
+            <button type="button" onclick="closeErrorModal()" class="w-full bg-blue-600 text-white py-3 rounded-xl font-bold text-sm">Tutup</button>
+        </div>
+    </div>
+
+    <!-- ==================== MODAL PILIHAN SUMBER FOTO ==================== -->
+    <div id="photoSourceModal" class="fixed inset-0 bg-black/60 hidden z-[300] flex items-end justify-center" onclick="if(event.target===this)closePhotoSourceModal()">
+        <div class="bg-white w-full max-w-md rounded-t-3xl p-6 pb-8">
             <div class="flex justify-between items-center mb-4">
                 <h3 class="font-bold text-lg">Pilih Sumber Foto</h3>
-                <button onclick="closePhotoSourceModal()" class="text-gray-400 text-2xl">&times;</button>
+                <button type="button" onclick="closePhotoSourceModal()" class="text-gray-400 text-2xl leading-none">&times;</button>
             </div>
-            
             <div class="space-y-3">
-                <button onclick="selectCamera()" class="w-full flex items-center gap-4 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-semibold py-4 px-5 rounded-2xl transition-all">
-                    <div class="w-12 h-12 bg-emerald-600 text-white rounded-2xl flex items-center justify-center">
-                        <i class="fas fa-camera text-2xl"></i>
+                <button type="button" onclick="selectCamera()" class="w-full flex items-center gap-4 bg-emerald-50 active:bg-emerald-100 text-emerald-700 font-semibold py-4 px-5 rounded-2xl">
+                    <div class="w-12 h-12 bg-emerald-600 text-white rounded-2xl flex items-center justify-center shrink-0">
+                        <i class="fas fa-camera text-xl"></i>
                     </div>
                     <div class="text-left">
                         <div class="font-bold">Ambil dari Kamera</div>
                         <div class="text-xs text-emerald-600">Gunakan kamera belakang</div>
                     </div>
                 </button>
-                
-                <button onclick="selectGallery()" class="w-full flex items-center gap-4 bg-blue-50 hover:bg-blue-100 text-blue-700 font-semibold py-4 px-5 rounded-2xl transition-all">
-                    <div class="w-12 h-12 bg-blue-600 text-white rounded-2xl flex items-center justify-center">
-                        <i class="fas fa-images text-2xl"></i>
+                <button type="button" onclick="selectGallery()" class="w-full flex items-center gap-4 bg-blue-50 active:bg-blue-100 text-blue-700 font-semibold py-4 px-5 rounded-2xl">
+                    <div class="w-12 h-12 bg-blue-600 text-white rounded-2xl flex items-center justify-center shrink-0">
+                        <i class="fas fa-images text-xl"></i>
                     </div>
                     <div class="text-left">
                         <div class="font-bold">Pilih dari Galeri</div>
@@ -211,46 +319,171 @@
                     </div>
                 </button>
             </div>
-            
             <div class="mt-4 text-center">
-                <button onclick="closePhotoSourceModal()" class="text-gray-500 text-sm py-2 px-4">Batal</button>
+                <button type="button" onclick="closePhotoSourceModal()" class="text-gray-500 text-sm py-2 px-4">Batal</button>
             </div>
         </div>
     </div>
+
+    <!-- TOAST -->
+    <div id="toastBox" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-[600] hidden max-w-[90vw] bg-gray-900/95 text-white text-xs font-semibold px-4 py-2.5 rounded-full shadow-lg text-center"></div>
+
+    <!-- HIDDEN FILE INPUTS (REUSABLE UNTUK SEMUA SLOT) -->
+    <input type="file" id="sharedCameraInput" accept="image/*" capture="environment" class="hidden">
+    <input type="file" id="sharedGalleryInput" accept="image/*" class="hidden">
 
     <script>
         const SB_URL = "https://adlsyyualatelwwkftyf.supabase.co";
         const SB_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFkbHN5eXVhbGF0ZWx3d2tmdHlmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzEwMDY3MzcsImV4cCI6MjA4NjU4MjczN30.QG7BL1d5OORWX6U6TGvz5-1IgjjsT8xexGUwwKM8AH4";
         const GAS_URL = "https://script.google.com/macros/s/AKfycbyIfannGC5N-oykQAiRXfL4d62txBsxM1upcao6qkuuBFV9l9AyoRnBYsnAcwCj8TFfmA/exec";
+        const WILAYAH_API = "https://www.emsifa.com/api-wilayah-indonesia/api";
 
-        const supabaseClient = supabase.createClient(SB_URL, SB_ANON_KEY);
+        const supabaseClient = supabase.createClient(SB_URL, SB_ANON_KEY, {
+            auth: { detectSessionInUrl: true, persistSession: true, flowType: "implicit" }
+        });
+
         let activeUser = null;
+        let currentUserName = "Petugas";
+        let isPasswordRecoveryMode = false;
+        let recoveryEmail = "";
+        let isSyncing = false;
+
         let currentNearbyRecords = [];
-        let existingPhotoUrls = [];
-        let isUpdateMode = false;
-        let currentLat = null;
-        let currentLng = null;
-        let currentPhotoSlot = null;
+        let pendingCacheList = [];
+        let editingDraftId = null;
+
+        let lastDetectedLat = null;
+        let lastDetectedLng = null;
+
+        // 4 slot foto: null atau string (URL "https://..." atau "data:image/jpeg;base64,...")
+        let photoSlots = [null, null, null, null];
+        let activePhotoSlotIndex = -1;
+
+        const regionMemoryCache = new Map();
+        let toastTimer = null;
+
+        // ==================== HELPERS ====================
+        function escapeHtml(str) {
+            if (str === null || str === undefined) return "";
+            return String(str)
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;")
+                .replace(/'/g, "&#039;");
+        }
+
+        function filterDecimalInput(raw) {
+            const normalized = String(raw || "").replace(/,/g, ".");
+            let out = "";
+            let hasDot = false;
+            for (const ch of normalized) {
+                if (ch >= "0" && ch <= "9") {
+                    out += ch;
+                } else if (ch === "." && !hasDot) {
+                    out += ".";
+                    hasDot = true;
+                }
+            }
+            return out;
+        }
+
+        function cleanNumericOrNull(val) {
+            if (val === null || val === undefined) return null;
+            const normalized = String(val).trim().replace(/,/g, ".");
+            if (!normalized) return null;
+            const n = Number(normalized);
+            return Number.isFinite(n) ? normalized : null;
+        }
+
+        function fixDate(val) {
+            if (!val) return null;
+            const s = String(val).trim();
+            return /^\d{4}-\d{2}-\d{2}$/.test(s) ? s : null;
+        }
+
+        function cleanText(val) {
+            if (!val) return null;
+            const s = String(val).replace(/"/g, "'").replace(/\r?\n/g, " ").trim();
+            return s || null;
+        }
+
+        function showToast(msg, durationMs = 2800) {
+            const el = document.getElementById("toastBox");
+            el.textContent = msg;
+            el.classList.remove("hidden");
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => el.classList.add("hidden"), durationMs);
+        }
+
+        function setLoading(show, msg = "Memproses...") {
+            const overlay = document.getElementById("loadingOverlay");
+            const txt = document.getElementById("loadingText");
+            if (show) {
+                txt.textContent = msg;
+                overlay.classList.remove("hidden");
+            } else {
+                overlay.classList.add("hidden");
+            }
+        }
+
+        function showErrorModal(msg) {
+            document.getElementById("errorModalText").textContent = msg || "Kesalahan tidak diketahui.";
+            document.getElementById("errorModal").classList.remove("hidden");
+        }
+
+        function closeErrorModal() {
+            document.getElementById("errorModal").classList.add("hidden");
+        }
+
+        function formatLokasiBaku(input) {
+            if (!input || String(input).trim() === "-") return "-";
+            const coords = extractCoords(input);
+            if (coords) return `https://maps.google.com/?q=${coords.lat},${coords.lng}`;
+            return String(input).trim();
+        }
+
+        function extractCoords(url) {
+            if (!url) return null;
+            const str = String(url).trim();
+            let match = str.match(/!3d(-?\d{1,3}(?:\.\d+)?)!4d(-?\d{1,3}(?:\.\d+)?)/);
+            if (!match) match = str.match(/[?&](?:q|ll|query)=(-?\d{1,3}(?:\.\d+)?)[,\s]+(-?\d{1,3}(?:\.\d+)?)/i);
+            if (!match) match = str.match(/(-?\d{1,3}\.\d+)[,\s]+(-?\d{1,3}\.\d+)/);
+            if (!match) return null;
+            const lat = parseFloat(match[1]);
+            const lng = parseFloat(match[2]);
+            if (Number.isNaN(lat) || Number.isNaN(lng)) return null;
+            if (lat >= -15 && lat <= 15 && lng >= 90 && lng <= 150) return { lat, lng };
+            if (lng >= -15 && lng <= 15 && lat >= 90 && lat <= 150) return { lat: lng, lng: lat };
+            return { lat, lng };
+        }
+
+        function getDistanceInMeters(lat1, lon1, lat2, lon2) {
+            const R = 6371e3;
+            const dLat = (lat2 - lat1) * Math.PI / 180;
+            const dLon = (lon2 - lon1) * Math.PI / 180;
+            const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+                Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+                Math.sin(dLon / 2) * Math.sin(dLon / 2);
+            return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+        }
 
         // ==================== INDEXEDDB ====================
-        let db;
+        let db = null;
         function initDB() {
             return new Promise((resolve, reject) => {
-                const request = indexedDB.open("CalsindoDB", 1);
-                
+                const request = indexedDB.open("CalsindoDB", 2);
                 request.onupgradeneeded = (event) => {
-                    db = event.target.result;
-                    if (!db.objectStoreNames.contains("pending")) {
-                        db.createObjectStore("pending", { keyPath: "id_demplot" });
+                    const database = event.target.result;
+                    if (!database.objectStoreNames.contains("pending")) {
+                        database.createObjectStore("pending", { keyPath: "id_demplot" });
                     }
                 };
-                
                 request.onsuccess = (event) => {
                     db = event.target.result;
-                    updatePendingBadge();
+                    refreshPendingUI();
                     resolve();
                 };
-                
                 request.onerror = (event) => {
                     console.error("IndexedDB error:", event);
                     reject(event);
@@ -261,563 +494,718 @@
         function saveToPending(data) {
             return new Promise((resolve, reject) => {
                 const tx = db.transaction(["pending"], "readwrite");
-                const store = tx.objectStore("pending");
-                const request = store.put(data);
-                request.onsuccess = () => { updatePendingBadge(); resolve(); };
-                request.onerror = reject;
+                tx.objectStore("pending").put(data);
+                tx.oncomplete = () => { refreshPendingUI(); resolve(); };
+                tx.onerror = (e) => reject(e.target.error);
             });
         }
 
         function getAllPending() {
             return new Promise((resolve, reject) => {
+                if (!db) return resolve([]);
                 const tx = db.transaction(["pending"], "readonly");
-                const store = tx.objectStore("pending");
-                const request = store.getAll();
-                request.onsuccess = () => resolve(request.result);
-                request.onerror = reject;
+                const req = tx.objectStore("pending").getAll();
+                req.onsuccess = () => resolve(req.result || []);
+                req.onerror = (e) => reject(e.target.error);
+            });
+        }
+
+        function getPendingById(id) {
+            return new Promise((resolve, reject) => {
+                if (!db) return resolve(null);
+                const tx = db.transaction(["pending"], "readonly");
+                const req = tx.objectStore("pending").get(id);
+                req.onsuccess = () => resolve(req.result || null);
+                req.onerror = (e) => reject(e.target.error);
             });
         }
 
         function deleteFromPending(id) {
             return new Promise((resolve, reject) => {
                 const tx = db.transaction(["pending"], "readwrite");
-                const store = tx.objectStore("pending");
-                const request = store.delete(id);
-                request.onsuccess = () => { updatePendingBadge(); resolve(); };
-                request.onerror = reject;
+                tx.objectStore("pending").delete(id);
+                tx.oncomplete = () => { refreshPendingUI(); resolve(); };
+                tx.onerror = (e) => reject(e.target.error);
             });
         }
 
-        async function updatePendingBadge() {
-            const pending = await getAllPending();
-            const badge = document.getElementById('pendingBadge');
-            const icon = document.getElementById('syncIcon');
-            
-            if (pending.length > 0) {
-                badge.textContent = pending.length;
-                badge.classList.remove('hidden');
-                icon.classList.add('text-red-500');
-                icon.classList.remove('text-green-500');
-            } else {
-                badge.classList.add('hidden');
-                icon.classList.add('text-green-500');
-                icon.classList.remove('text-red-500');
+        async function refreshPendingUI() {
+            try {
+                pendingCacheList = await getAllPending();
+                const badge = document.getElementById("pendingBadge");
+                const icon = document.getElementById("syncIcon");
+                if (pendingCacheList.length > 0) {
+                    badge.textContent = pendingCacheList.length;
+                    badge.classList.remove("hidden");
+                    icon.classList.add("text-red-500");
+                    icon.classList.remove("text-emerald-600", "text-gray-400");
+                } else {
+                    badge.classList.add("hidden");
+                    icon.classList.add("text-emerald-600");
+                    icon.classList.remove("text-red-500", "text-gray-400");
+                }
+            } catch (e) {
+                console.error(e);
             }
         }
 
-        // ==================== FOTO ====================
-        function getProxiedImageUrl(originalUrl) {
-            if (!originalUrl) return '';
-            if (originalUrl.includes('drive.google.com')) {
-                return `https://wsrv.nl/?url=${encodeURIComponent(originalUrl)}`;
+        // ==================== FOTO (4 SLOT, PRESERVE EXISTING + KOMPRESI LANGSUNG) ====================
+        function getDisplayPhotoUrl(src) {
+            if (!src) return "";
+            if (src.startsWith("data:")) return src;
+            if (src.includes("drive.google.com")) {
+                let id = "";
+                if (src.includes("id=")) id = src.split("id=")[1].split("&")[0];
+                else if (src.includes("/d/")) id = src.split("/d/")[1].split("/")[0];
+                if (id) return `https://drive.google.com/thumbnail?id=${id}&sz=w400`;
+                return `https://wsrv.nl/?url=${encodeURIComponent(src)}`;
             }
-            return originalUrl;
+            return src;
         }
 
-        function initPhotoGrid() {
-            const grid = document.getElementById('photoGrid');
-            grid.innerHTML = '';
-            
+        function renderPhotoGrid() {
+            const grid = document.getElementById("photoGrid");
+            grid.innerHTML = "";
+
             for (let i = 0; i < 4; i++) {
-                const div = document.createElement('div');
-                div.className = 'aspect-square bg-gray-100 rounded-xl border-2 border-dashed border-gray-300 flex items-center justify-center cursor-pointer relative overflow-hidden';
-                
-                div.innerHTML = `
-                    <input type="file" accept="image/*" capture="environment" hidden class="cameraInput">
-                    <input type="file" accept="image/*" hidden class="galleryInput">
-                    <img class="absolute inset-0 w-full h-full object-cover hidden photoPreview"
-                         onerror="this.style.display='none'; this.parentElement.querySelector('.error-text').style.display='flex'">
-                    <i class="fas fa-camera text-3xl text-gray-300"></i>
-                    <div class="error-text absolute inset-0 hidden flex-col items-center justify-center text-red-500 text-xs text-center p-1">
-                        <i class="fas fa-exclamation-triangle text-lg mb-1"></i>
-                        <span>Gagal memuat foto</span>
-                    </div>
-                    <button class="absolute -top-1 -right-1 bg-red-500 text-white text-xs w-5 h-5 rounded-full hidden delete-btn">×</button>
-                `;
-                
-                const cameraInput = div.querySelector('.cameraInput');
-                const galleryInput = div.querySelector('.galleryInput');
-                const preview = div.querySelector('.photoPreview');
-                const icon = div.querySelector('i');
-                const delBtn = div.querySelector('.delete-btn');
+                const slotVal = photoSlots[i];
+                const div = document.createElement("div");
+                div.className = "aspect-square bg-gray-100 rounded-xl border-2 border-dashed border-gray-300 flex items-center justify-center cursor-pointer relative overflow-hidden";
 
-                div.onclick = (e) => {
-                    if (e.target === delBtn) return;
-                    currentPhotoSlot = div;
-                    document.getElementById('photoSourceModal').classList.remove('hidden');
-                };
+                if (slotVal) {
+                    const img = document.createElement("img");
+                    img.src = getDisplayPhotoUrl(slotVal);
+                    img.className = "absolute inset-0 w-full h-full object-cover";
+                    img.alt = "Foto " + (i + 1);
+                    img.onerror = function () {
+                        if (slotVal.includes("drive.google.com") && !this.dataset.proxied) {
+                            this.dataset.proxied = "1";
+                            this.src = `https://wsrv.nl/?url=${encodeURIComponent(slotVal)}`;
+                        }
+                    };
+                    div.appendChild(img);
 
-                cameraInput.onchange = (e) => handlePhotoSelected(e, preview, icon, delBtn, cameraInput);
-                galleryInput.onchange = (e) => handlePhotoSelected(e, preview, icon, delBtn, galleryInput);
+                    const delBtn = document.createElement("button");
+                    delBtn.type = "button";
+                    delBtn.className = "absolute top-1 right-1 bg-red-600 text-white text-xs font-bold w-6 h-6 rounded-full flex items-center justify-center shadow";
+                    delBtn.textContent = "×";
+                    delBtn.onclick = (e) => {
+                        e.stopPropagation();
+                        photoSlots[i] = null;
+                        renderPhotoGrid();
+                    };
+                    div.appendChild(delBtn);
+                } else {
+                    div.innerHTML = `<i class="fas fa-camera text-2xl text-gray-300"></i>`;
+                }
 
-                delBtn.onclick = (e) => {
-                    e.stopImmediatePropagation();
-                    preview.src = '';
-                    preview.classList.add('hidden');
-                    icon.classList.remove('hidden');
-                    delBtn.classList.add('hidden');
-                    cameraInput.value = '';
-                    galleryInput.value = '';
+                div.onclick = () => {
+                    activePhotoSlotIndex = i;
+                    document.getElementById("photoSourceModal").classList.remove("hidden");
                 };
 
                 grid.appendChild(div);
             }
         }
 
-        function handlePhotoSelected(e, preview, icon, delBtn, input) {
-            const file = e.target.files[0];
-            if (file) {
+        function compressFileToDataUrl(file, maxDimension = 1600, quality = 0.82) {
+            return new Promise((resolve, reject) => {
                 const reader = new FileReader();
-                reader.onload = (re) => {
-                    preview.src = re.target.result;
-                    preview.classList.remove('hidden');
-                    icon.classList.add('hidden');
-                    delBtn.classList.remove('hidden');
+                reader.onerror = () => reject(new Error("Gagal membaca file foto."));
+                reader.onload = (e) => {
+                    const img = new Image();
+                    img.onerror = () => reject(new Error("Format foto tidak didukung."));
+                    img.onload = () => {
+                        let w = img.width;
+                        let h = img.height;
+                        const longest = Math.max(w, h);
+                        if (longest > maxDimension) {
+                            const ratio = maxDimension / longest;
+                            w = Math.max(1, Math.round(w * ratio));
+                            h = Math.max(1, Math.round(h * ratio));
+                        }
+                        const canvas = document.createElement("canvas");
+                        canvas.width = w;
+                        canvas.height = h;
+                        canvas.getContext("2d").drawImage(img, 0, 0, w, h);
+                        resolve(canvas.toDataURL("image/jpeg", quality));
+                    };
+                    img.src = e.target.result;
                 };
                 reader.readAsDataURL(file);
+            });
+        }
+
+        async function handleSharedPhotoPicked(event) {
+            const file = event.target.files && event.target.files[0];
+            event.target.value = "";
+            if (!file || activePhotoSlotIndex < 0 || activePhotoSlotIndex > 3) return;
+            try {
+                setLoading(true, "Mengompres foto...");
+                const compressedDataUrl = await compressFileToDataUrl(file, 1600, 0.82);
+                photoSlots[activePhotoSlotIndex] = compressedDataUrl;
+                renderPhotoGrid();
+            } catch (e) {
+                showToast("Gagal memproses foto: " + e.message);
+            } finally {
+                setLoading(false);
             }
         }
 
         function selectCamera() {
             closePhotoSourceModal();
-            if (currentPhotoSlot) currentPhotoSlot.querySelector('.cameraInput').click();
+            document.getElementById("sharedCameraInput").click();
         }
 
         function selectGallery() {
             closePhotoSourceModal();
-            if (currentPhotoSlot) currentPhotoSlot.querySelector('.galleryInput').click();
+            document.getElementById("sharedGalleryInput").click();
         }
 
         function closePhotoSourceModal() {
-            document.getElementById('photoSourceModal').classList.add('hidden');
+            document.getElementById("photoSourceModal").classList.add("hidden");
         }
 
-        function displayExistingPhotos() {
-            const grid = document.getElementById('photoGrid');
-            const slots = grid.children;
-
-            for (let slot of slots) {
-                const preview = slot.querySelector('.photoPreview');
-                const icon = slot.querySelector('i');
-                const delBtn = slot.querySelector('.delete-btn');
-                const cameraInput = slot.querySelector('.cameraInput');
-                const galleryInput = slot.querySelector('.galleryInput');
-
-                preview.src = '';
-                preview.classList.add('hidden');
-                icon.classList.remove('hidden');
-                delBtn.classList.add('hidden');
-                if (cameraInput) cameraInput.value = '';
-                if (galleryInput) galleryInput.value = '';
+        // ==================== FORM RESET & FILL ====================
+        function resetForm(keepRegion = false) {
+            document.getElementById("idDemplot").value = "";
+            document.getElementById("namaPemilik").value = "";
+            document.getElementById("telepon").value = "";
+            document.getElementById("luasan").value = "";
+            document.getElementById("luasPotensi").value = "";
+            if (!keepRegion) {
+                document.getElementById("lokasiGPS").value = "";
             }
-
-            existingPhotoUrls.forEach((originalUrl, index) => {
-                if (index < 4) {
-                    const slot = slots[index];
-                    const preview = slot.querySelector('.photoPreview');
-                    const icon = slot.querySelector('i');
-                    const delBtn = slot.querySelector('.delete-btn');
-                    const proxiedUrl = getProxiedImageUrl(originalUrl);
-                    preview.src = proxiedUrl;
-                    preview.classList.remove('hidden');
-                    icon.classList.add('hidden');
-                    delBtn.classList.remove('hidden');
-
-                    delBtn.onclick = (e) => {
-                        e.stopImmediatePropagation();
-                        existingPhotoUrls.splice(index, 1);
-                        displayExistingPhotos();
-                    };
-                }
-            });
+            document.getElementById("tglTanam").value = "";
+            document.getElementById("p1").value = "";
+            document.getElementById("p2").value = "";
+            document.getElementById("p3").value = "";
+            document.getElementById("p4").value = "";
+            document.getElementById("p5").value = "";
+            document.getElementById("keterangan").value = "";
+            photoSlots = [null, null, null, null];
+            renderPhotoGrid();
         }
 
-        // ==================== SUBMIT DATA (OFFLINE FIRST) ====================
-        async function submitData() {
-            const id = document.getElementById('idDemplot').value;
-            if (!id) return alert("ID belum ada!");
+        async function fillFormData(record, toastMessage) {
+            document.getElementById("idDemplot").value = record.id_demplot || "";
+            document.getElementById("namaPemilik").value = record.nama_pemilik || "";
+            document.getElementById("telepon").value = record.telepon || "";
+            document.getElementById("luasan").value = record.luasan ?? "";
+            document.getElementById("luasPotensi").value = record.luas_potensi ?? "";
+            document.getElementById("lokasiGPS").value = record.lokasi || "";
+            document.getElementById("tglTanam").value = record.tgl_tanam || "";
+            document.getElementById("p1").value = record.p1 || "";
+            document.getElementById("p2").value = record.p2 || "";
+            document.getElementById("p3").value = record.p3 || "";
+            document.getElementById("p4").value = record.p4 || "";
+            document.getElementById("p5").value = record.p5 || "";
+            document.getElementById("keterangan").value = record.keterangan || "";
 
-            const inputs = document.querySelectorAll('.cameraInput, .galleryInput');
-            let photoDataUrls = [];
+            // Restore 4 slot foto (baik URL Drive maupun dataURL offline)
+            photoSlots = [null, null, null, null];
+            const photosArr = Array.isArray(record.photos)
+                ? record.photos
+                : String(record.foto || "").split(",").map(s => s.trim()).filter(Boolean);
+            for (let i = 0; i < Math.min(4, photosArr.length); i++) {
+                photoSlots[i] = photosArr[i];
+            }
+            renderPhotoGrid();
 
-            for (let inp of inputs) {
-                if (inp.files && inp.files[0]) {
-                    const reader = new FileReader();
-                    const dataUrl = await new Promise(resolve => {
-                        reader.onload = e => resolve(e.target.result);
-                        reader.readAsDataURL(inp.files[0]);
-                    });
-                    photoDataUrls.push(dataUrl);
-                }
+            // Restore dropdown Wilayah dari ID_Demplot (sama seperti Android)
+            const parts = String(record.id_demplot || "").split("_");
+            if (parts.length >= 3) {
+                const restoredProv = getFullProvince(parts[0]);
+                const restoredKota = parts[1].replace(/([a-z])([A-Z]+)/g, "$1 $2");
+                const restoredKec = parts[2].replace(/([a-z])([A-Z]+)/g, "$1 $2");
+                restoreRegionDropdowns(restoredProv, restoredKota, restoredKec);
             }
 
-            const payload = {
-                id_demplot: id,
-                nama_pemilik: document.getElementById('namaPemilik').value,
-                telepon: document.getElementById('telepon').value || "-",
-                luasan: document.getElementById('luasan').value,
-                lokasi: document.getElementById('lokasiGPS').value,
-                tgl_tanam: document.getElementById('tglTanam').value || null,
-                p1: document.getElementById('p1').value || null,
-                p2: document.getElementById('p2').value || null,
-                p3: document.getElementById('p3').value || null,
-                p4: document.getElementById('p4').value || null,
-                p5: document.getElementById('p5').value || null, // PENAMBAHAN P5 KE PAYLOAD OFFLINE
-                keterangan: document.getElementById('keterangan').value,
-                last_updated_by: activeUser?.email || "Unknown",
-                created_by: activeUser?.email || "Unknown",
-                photos: photoDataUrls,
-                timestamp: Date.now()
+            if (toastMessage) showToast(toastMessage);
+        }
+
+        // ==================== SUPABASE PROJECTION HELPERS (RINGAN) ====================
+        async function fetchCloudLocationCandidates() {
+            const pageSize = 1000;
+            let allRows = [];
+            let from = 0;
+            while (true) {
+                const { data, error } = await supabaseClient
+                    .from("demplot_monitoring")
+                    .select('ID_Demplot, "Lokasi Demplot"')
+                    .range(from, from + pageSize - 1);
+                if (error) throw error;
+                if (!data || data.length === 0) break;
+                allRows = allRows.concat(data);
+                if (data.length < pageSize) break;
+                from += pageSize;
+            }
+            return allRows;
+        }
+
+        async function fetchCloudIdsByPrefix(prefix) {
+            const { data, error } = await supabaseClient
+                .from("demplot_monitoring")
+                .select("ID_Demplot")
+                .ilike("ID_Demplot", prefix + "%");
+            if (error) throw error;
+            return (data || []).map(r => r.ID_Demplot).filter(Boolean);
+        }
+
+        async function fetchCloudDataById(id) {
+            const { data, error } = await supabaseClient
+                .from("demplot_monitoring")
+                .select("*")
+                .eq("ID_Demplot", id)
+                .limit(1);
+            if (error) throw error;
+            const row = data && data[0];
+            if (!row) return null;
+            return {
+                id_demplot: row["ID_Demplot"] || id,
+                nama_pemilik: row["Nama Pemilik Demplot"] ?? "",
+                telepon: row["Telepon"] ?? "",
+                lokasi: row["Lokasi Demplot"] ?? "",
+                foto: row["Foto"] ?? "",
+                luasan: row["Luasan Demplot"] !== null && row["Luasan Demplot"] !== undefined ? String(row["Luasan Demplot"]) : "",
+                luas_potensi: row["Luas Potensi Pasar"] !== null && row["Luas Potensi Pasar"] !== undefined ? String(row["Luas Potensi Pasar"]) : "",
+                tgl_tanam: row["Tanggal Tanam"] ?? "",
+                p1: row["Tanggal Perlakuan 1"] ?? "",
+                p2: row["Tanggal Perlakuan 2"] ?? "",
+                p3: row["Tanggal Perlakuan 3"] ?? "",
+                p4: row["Tanggal Perlakuan 4"] ?? "",
+                p5: row["Tanggal Perlakuan 5"] ?? "",
+                keterangan: row["Keterangan"] ?? "",
+                last_updated_by: row["last_edited"] ?? "",
+                created_by: row["created_by"] ?? ""
             };
+        }
 
-            await saveToPending(payload);
-            
-            // Reset form
-            resetForm();
-
-            alert("Data disimpan offline. Tekan tombol Sync untuk upload.");
-
-            if (navigator.onLine) {
-                setTimeout(() => processPendingQueue(), 800);
+        function firstMissingSequenceNumber(ids, prefix) {
+            const used = new Set();
+            const prefixLower = prefix.toLowerCase();
+            for (const id of ids) {
+                if (!id || !id.toLowerCase().startsWith(prefixLower)) continue;
+                const num = parseInt(id.split("_").pop(), 10);
+                if (!Number.isNaN(num) && num > 0) used.add(num);
             }
+            let next = 1;
+            while (used.has(next)) next++;
+            return next;
         }
 
-        function resetForm() {
-            document.getElementById('idDemplot').value = '';
-            document.getElementById('namaPemilik').value = '';
-            document.getElementById('telepon').value = '';
-            document.getElementById('luasan').value = '';
-            document.getElementById('lokasiGPS').value = '';
-            document.getElementById('tglTanam').value = '';
-            document.getElementById('p1').value = '';
-            document.getElementById('p2').value = '';
-            document.getElementById('p3').value = '';
-            document.getElementById('p4').value = '';
-            document.getElementById('p5').value = ''; // RESET P5
-            document.getElementById('keterangan').value = '';
-
-            const slots = document.getElementById('photoGrid').children;
-            for (let slot of slots) {
-                const preview = slot.querySelector('.photoPreview');
-                const icon = slot.querySelector('i');
-                const delBtn = slot.querySelector('.delete-btn');
-                preview.src = '';
-                preview.classList.add('hidden');
-                icon.classList.remove('hidden');
-                delBtn.classList.add('hidden');
-            }
-        }
-
-        // ==================== SYNC & PHOTO UPLOAD ====================
-        async function compressImage(dataUrl) {
-            return new Promise((resolve) => {
-                const img = new Image();
-                img.onload = () => {
-                    const canvas = document.createElement('canvas');
-                    let width = img.width;
-                    let height = img.height;
-                    if (width > 1024) {
-                        const ratio = 1024 / width;
-                        width = 1024;
-                        height = Math.round(height * ratio);
-                    }
-                    canvas.width = width;
-                    canvas.height = height;
-                    const ctx = canvas.getContext('2d');
-                    ctx.drawImage(img, 0, 0, width, height);
-                    resolve(canvas.toDataURL('image/jpeg', 0.7));
-                };
-                img.src = dataUrl;
-            });
-        }
-
-        async function uploadToDrive(dataUrl, fileName) {
+        async function findNextEmptyId(prefix) {
+            setLoading(true, "Mencari Slot ID...");
             try {
-                const compressed = await compressImage(dataUrl);
-                const base64 = compressed.split(',')[1];
-
-                const res = await fetch(GAS_URL, {
-                    method: 'POST',
-                    body: JSON.stringify({ filename: fileName, image: base64 })
-                });
-                const j = await res.json();
-                return j.status === "success" ? j.url : null;
+                const [cloudIds, localPending] = await Promise.all([
+                    fetchCloudIdsByPrefix(prefix),
+                    getAllPending()
+                ]);
+                const localIds = localPending.map(p => p.id_demplot);
+                const nextNum = firstMissingSequenceNumber([...cloudIds, ...localIds], prefix);
+                document.getElementById("idDemplot").value = `${prefix}_${String(nextNum).padStart(3, "0")}`;
             } catch (e) {
-                console.error("Upload error:", e);
-                return null;
+                console.error("SMART_ID", e);
+                document.getElementById("idDemplot").value = "";
+                showErrorModal(
+                    "Gagal membaca urutan ID dari Supabase. ID tidak dibuat untuk mencegah duplikasi.\n\n" +
+                    (e.message || "Periksa koneksi internet lalu coba lagi.")
+                );
+                showToast("ID belum dibuat. Periksa koneksi lalu coba lagi.", 3500);
+            } finally {
+                setLoading(false);
             }
         }
 
-        async function processPendingQueue() {
-            const pending = await getAllPending();
-            if (pending.length === 0) return "Tidak ada data pending.";
-
-            let success = 0;
-            let fail = 0;
-
-            for (const item of pending) {
-                try {
-                    // 1. Upload foto ke Drive
-                    const finalPhotoUrls = [];
-                    for (let i = 0; i < (item.photos || []).length; i++) {
-                        const photo = item.photos[i];
-                        if (photo.startsWith('http')) {
-                            finalPhotoUrls.push(photo);
-                        } else {
-                            const fileName = `IMG_${item.id_demplot}_${Date.now()}_${i}.jpg`;
-                            const driveUrl = await uploadToDrive(photo, fileName);
-                            if (driveUrl) finalPhotoUrls.push(driveUrl);
-                        }
-                    }
-
-                    // 2. Cek apakah record sudah ada di Supabase (untuk ambil created_by asli)
-                    let finalCreatedBy = item.created_by;
-                    try {
-                        const { data: existing } = await supabaseClient
-                            .from('demplot_monitoring')
-                            .select('created_by')
-                            .eq('ID_Demplot', item.id_demplot)
-                            .single();
-                        
-                        if (existing && existing.created_by) {
-                            finalCreatedBy = existing.created_by;
-                        }
-                    } catch (e) {}
-
-                    // 3. Kirim ke Supabase
-                    const payload = {
-                        "ID_Demplot": item.id_demplot,
-                        "Nama Pemilik Demplot": item.nama_pemilik,
-                        "Telepon": item.telepon,
-                        "Luasan Demplot": item.luasan,
-                        "Lokasi Demplot": item.lokasi,
-                        "Foto": finalPhotoUrls.join(','),
-                        "Tanggal Tanam": item.tgl_tanam,
-                        "Tanggal Perlakuan 1": item.p1,
-                        "Tanggal Perlakuan 2": item.p2,
-                        "Tanggal Perlakuan 3": item.p3,
-                        "Tanggal Perlakuan 4": item.p4,
-                        "Tanggal Perlakuan 5": item.p5, // PENYELARASAN P5 KE SUPABASE
-                        "Keterangan": item.keterangan,
-                        "last_edited": item.last_updated_by,
-                        "created_by": finalCreatedBy
-                    };
-
-                    await supabaseClient.from('demplot_monitoring').upsert(payload);
-
-                    // 4. Hapus dari pending
-                    await deleteFromPending(item.id_demplot);
-                    success++;
-
-                } catch (e) {
-                    console.error("Sync error for", item.id_demplot, e);
-                    fail++;
-                }
-            }
-
-            await updatePendingBadge();
-            return `Sukses: ${success}, Gagal: ${fail}`;
-        }
-
-        async function manualSync() {
-            const pending = await getAllPending();
-            if (pending.length === 0) {
-                alert("Tidak ada data pending.");
+        // ==================== DETEKSI LOKASI & SMART ID ====================
+        function detectGPS() {
+            if (!navigator.geolocation) {
+                showToast("Browser tidak mendukung GPS.");
                 return;
             }
-            
-            const result = await processPendingQueue();
-            alert(result);
+            setLoading(true, "Mencari GPS...");
+            navigator.geolocation.getCurrentPosition(
+                async (pos) => {
+                    const lat = pos.coords.latitude;
+                    const lng = pos.coords.longitude;
+                    lastDetectedLat = lat;
+                    lastDetectedLng = lng;
+                    await generateSmartId(lat, lng);
+                },
+                (err) => {
+                    setLoading(false);
+                    showErrorModal("GPS Error: " + err.message + "\n\nPastikan Layanan Lokasi aktif dan izinkan akses lokasi di Safari.");
+                },
+                { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
+            );
         }
 
-        // ==================== DETEKSI LOKASI ====================
-        function detectGPS() {
-            navigator.geolocation.getCurrentPosition(async (pos) => {
-                const lat = pos.coords.latitude;
-                const lng = pos.coords.longitude;
-                currentLat = lat;
-                currentLng = lng;
-                document.getElementById('lokasiGPS').value = `https://maps.google.com/?q=${lat},${lng}`;
-               
-                const hasNearby = await checkExistingNearby(lat, lng);
-                if (!hasNearby) {
-                    await autoFillWilayah(lat, lng);
-                }
-            }, (e) => {
-                alert("GPS Error: " + e.message + "\nPastikan GPS aktif dan izinkan akses lokasi.");
-            }, { enableHighAccuracy: true, timeout: 10000 });
-        }
-
-        async function checkExistingNearby(currentLat, currentLng) {
+        async function generateSmartId(lat, lng) {
+            setLoading(true, "Mencari Data & Mengenali Wilayah...");
             try {
-                const { data, error } = await supabaseClient.from('demplot_monitoring').select('*');
-                if (error || !data) return false;
+                const collected = [];
 
-                const nearby = [];
-                data.forEach(record => {
-                    const coords = parseCoordinatesFromUrl(record["Lokasi Demplot"]);
-                    if (coords) {
-                        const dist = getDistanceFromLatLonInMeters(currentLat, currentLng, coords.lat, coords.lng);
-                        if (dist <= 50) {
-                            nearby.push(record);
+                // 1. Supabase (hanya ID & Lokasi, lalu fetch detail yang <= 50m)
+                try {
+                    const cloudCandidates = await fetchCloudLocationCandidates();
+                    const matchedCloudIds = [];
+                    for (const cand of cloudCandidates) {
+                        const coords = extractCoords(cand["Lokasi Demplot"]);
+                        if (!coords || !cand["ID_Demplot"]) continue;
+                        if (getDistanceInMeters(lat, lng, coords.lat, coords.lng) <= 50) {
+                            matchedCloudIds.push(cand["ID_Demplot"]);
                         }
                     }
-                });
-
-                if (nearby.length > 0) {
-                    currentNearbyRecords = nearby;
-                    showNearbyModal();
-                    return true;
+                    for (const cid of matchedCloudIds) {
+                        try {
+                            const detail = await fetchCloudDataById(cid);
+                            if (detail) collected.push(detail);
+                        } catch (e) {
+                            console.warn("Gagal baca detail", cid, e);
+                        }
+                    }
+                } catch (e) {
+                    console.warn("Offline / gagal cek cloud:", e);
                 }
-                return false;
+
+                // 2. IndexedDB lokal (draft offline dalam radius 50m)
+                const localList = await getAllPending();
+                for (const item of localList) {
+                    const coords = extractCoords(item.lokasi);
+                    if (!coords) continue;
+                    if (getDistanceInMeters(lat, lng, coords.lat, coords.lng) <= 50) {
+                        collected.push({
+                            id_demplot: item.id_demplot,
+                            nama_pemilik: item.nama_pemilik,
+                            telepon: item.telepon,
+                            lokasi: item.lokasi,
+                            luasan: item.luasan,
+                            luas_potensi: item.luas_potensi,
+                            tgl_tanam: item.tgl_tanam,
+                            p1: item.p1,
+                            p2: item.p2,
+                            p3: item.p3,
+                            p4: item.p4,
+                            p5: item.p5,
+                            keterangan: item.keterangan,
+                            photos: item.photos || []
+                        });
+                    }
+                }
+
+                // Unik berdasarkan ID_Demplot
+                const uniqueMap = new Map();
+                for (const rec of collected) {
+                    if (!uniqueMap.has(rec.id_demplot)) uniqueMap.set(rec.id_demplot, rec);
+                }
+                const uniqueMatches = Array.from(uniqueMap.values());
+
+                if (uniqueMatches.length === 0) {
+                    await setupNewLocation(lat, lng);
+                } else if (uniqueMatches.length === 1) {
+                    await fillFormData(
+                        uniqueMatches[0],
+                        `Lokasi dikenali: ${uniqueMatches[0].nama_pemilik || "Tanpa Nama"}`
+                    );
+                } else {
+                    currentNearbyRecords = uniqueMatches;
+                    openLocationModal();
+                }
             } catch (e) {
-                console.error(e);
-                return false;
+                console.error("SMART_LOCATION", e);
+                showErrorModal("SMART LOCATION ERROR:\n" + (e.message || e));
+            } finally {
+                setLoading(false);
             }
         }
 
-        function showNearbyModal() {
-            const modal = document.getElementById('locationChoiceModal');
-            const list = document.getElementById('nearbyList');
-            list.innerHTML = '';
-            
-            currentNearbyRecords.forEach(r => {
-                const div = document.createElement('div');
-                div.className = 'bg-gray-50 border rounded-2xl p-4 flex justify-between items-center mb-2';
-                div.innerHTML = `
-                    <div>
-                        <div class="font-mono text-sm font-bold">${r["ID_Demplot"]}</div>
-                        <div class="text-sm">${r["Nama Pemilik Demplot"] || "Tanpa Nama"}</div>
+        function openLocationModal() {
+            const list = document.getElementById("nearbyList");
+            list.innerHTML = "";
+
+            currentNearbyRecords.forEach((rec) => {
+                const card = document.createElement("div");
+                card.className = "bg-gray-50 border border-gray-200 rounded-2xl p-3 flex items-center justify-between gap-2";
+                card.innerHTML = `
+                    <div class="min-w-0">
+                        <div class="font-mono text-xs font-bold text-gray-800 truncate">${escapeHtml(rec.id_demplot)}</div>
+                        <div class="text-xs text-gray-700 truncate">Pemilik: ${escapeHtml(rec.nama_pemilik || "Tanpa Nama")}</div>
+                        <div class="text-[11px] text-blue-600 font-semibold">Luas: ${escapeHtml(rec.luasan || "-")} Ha | Potensi: ${escapeHtml(rec.luas_potensi || "-")} Ha</div>
                     </div>
-                    <button onclick="prefillFromExisting('${r["ID_Demplot"]}')" class="bg-emerald-600 text-white text-xs px-4 py-2 rounded-xl font-bold">Update</button>
                 `;
-                list.appendChild(div);
+                const btn = document.createElement("button");
+                btn.type = "button";
+                btn.className = "bg-blue-600 text-white text-xs font-bold px-3.5 py-2 rounded-xl shrink-0";
+                btn.textContent = "Pilih";
+                btn.onclick = () => {
+                    closeLocationModal();
+                    fillFormData(rec, `Lokasi dipilih: ${rec.id_demplot}`);
+                };
+                card.appendChild(btn);
+                list.appendChild(card);
             });
-            modal.classList.remove('hidden');
+
+            document.getElementById("locationChoiceModal").classList.remove("hidden");
         }
 
-        function chooseCreateNew() {
-            document.getElementById('locationChoiceModal').classList.add('hidden');
-            if (currentLat && currentLng) {
-                autoFillWilayah(currentLat, currentLng);
+        function closeLocationModal() {
+            document.getElementById("locationChoiceModal").classList.add("hidden");
+        }
+
+        async function chooseCreateNew() {
+            closeLocationModal();
+            if (lastDetectedLat !== null && lastDetectedLng !== null) {
+                await setupNewLocation(lastDetectedLat, lastDetectedLng);
             }
         }
 
-        function parseCoordinatesFromUrl(url) {
-            if (!url) return null;
-            const match = url.match(/q=([-\d.]+),([-\d.]+)/);
-            return match ? { lat: parseFloat(match[1]), lng: parseFloat(match[2]) } : null;
-        }
-
-        function getDistanceFromLatLonInMeters(lat1, lon1, lat2, lon2) {
-            const R = 6371e3;
-            const dLat = (lat2 - lat1) * Math.PI / 180;
-            const dLon = (lon2 - lon1) * Math.PI / 180;
-            const a = Math.sin(dLat/2) * Math.sin(dLat/2) + Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * Math.sin(dLon/2) * Math.sin(dLon/2);
-            const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
-            return R * c;
-        }
-
-        async function autoFillWilayah(lat, lng) {
+        async function setupNewLocation(lat, lng) {
+            setLoading(true, "Menyusun ID Wilayah...");
+            resetForm(false);
+            document.getElementById("lokasiGPS").value = `https://maps.google.com/?q=${lat},${lng}`;
             try {
                 const controller = new AbortController();
-                const timeoutId = setTimeout(() => controller.abort(), 8000);
-
+                const timer = setTimeout(() => controller.abort(), 8000);
                 const url = `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&zoom=18&addressdetails=1&accept-language=id`;
                 const res = await fetch(url, { signal: controller.signal });
-                clearTimeout(timeoutId);
-
+                clearTimeout(timer);
                 const data = await res.json();
-                if (!data || !data.address) throw new Error("Data kosong");
+                if (!data || !data.address) throw new Error("Alamat tidak ditemukan");
 
                 const addr = data.address;
+                const provName = addr.state || addr.region || "";
+                const kotaName = addr.city || addr.county || addr.state_district || "";
+                const kecCandidates = [addr.suburb, addr.district, addr.village, addr.municipality, addr.town].filter(Boolean);
 
-                // Provinsi
-                const provinceName = addr.state || addr.region || "";
-                const satProv = normalize(provinceName);
-                const provOpts = document.getElementById('selProvinsi').options;
-
-                let provinceMatched = false;
-                for (let i = 1; i < provOpts.length; i++) {
-                    const pNameNorm = normalize(provOpts[i].text);
-                    if (satProv === pNameNorm || (satProv.includes(pNameNorm) && pNameNorm.length >= 5)) {
-                        document.getElementById('selProvinsi').value = provOpts[i].value;
-                        await loadCities(provOpts[i].value);
-                        provinceMatched = true;
-                        break;
-                    }
+                const matched = await restoreRegionDropdowns(provName, kotaName, kecCandidates);
+                if (matched.prefix) {
+                    await findNextEmptyId(matched.prefix);
+                    showToast(`Lokasi Terkunci: ${matched.kecLabel || "Siap"}`);
+                } else {
+                    setLoading(false);
+                    showToast("Silakan pilih Kecamatan manual untuk membuat ID.", 3500);
                 }
-
-                if (!provinceMatched) {
-                    alert("Gagal mendeteksi Provinsi. Silakan pilih manual.");
-                    return;
-                }
-
-                // Kota
-                const satKota = normalize(addr.city || addr.county || "");
-                const kotaOpts = document.getElementById('selKota').options;
-                for (let i = 1; i < kotaOpts.length; i++) {
-                    const kNameNorm = normalize(kotaOpts[i].text);
-                    if (satKota === kNameNorm || satKota.includes(kNameNorm) || kNameNorm.includes(satKota)) {
-                        document.getElementById('selKota').value = kotaOpts[i].value;
-                        await loadDistricts(kotaOpts[i].value);
-                        break;
-                    }
-                }
-
-                // Kecamatan
-                const possibleKec = [addr.suburb, addr.district, addr.village, addr.municipality].filter(Boolean);
-                const kecOpts = document.getElementById('selKecamatan').options;
-                let foundKec = false;
-
-                for (let target of possibleKec.map(n => normalize(n))) {
-                    for (let i = 1; i < kecOpts.length; i++) {
-                        const optNorm = normalize(kecOpts[i].text);
-                        if (target === optNorm || target.includes(optNorm) || optNorm.includes(target)) {
-                            document.getElementById('selKecamatan').value = kecOpts[i].value;
-                            foundKec = true;
-                            break;
-                        }
-                    }
-                    if (foundKec) break;
-                }
-
-                await generateIDManual();
-
             } catch (e) {
-                console.error(e);
-                alert("Gagal mendeteksi lokasi otomatis. Silakan isi manual.");
+                console.warn("Reverse geocode gagal:", e);
+                setLoading(false);
+                showToast("GPS terkunci. Pilih wilayah manual untuk buat ID.", 3500);
             }
         }
 
-        async function generateIDManual() {
-            const pOpt = document.querySelector('#selProvinsi option:checked');
-            const kOpt = document.querySelector('#selKota option:checked');
-            const dOpt = document.querySelector('#selKecamatan option:checked');
-            if (!pOpt || !kOpt || !dOpt) return;
+        async function createNewAtCurrentLocation() {
+            const prefix = getSelectedRegionPrefix();
+            if (prefix) {
+                resetForm(true);
+                await findNextEmptyId(prefix);
+            } else {
+                resetForm(false);
+            }
+        }
 
-            const cleanP = getShortProv(pOpt.dataset.name);
-            const cleanK = toPascalCaseID(kOpt.dataset.name);
-            const cleanD = toPascalCaseID(dOpt.dataset.name);
-            const prefix = cleanP + "_" + cleanK + "_" + cleanD;
+        // ==================== WILAYAH (DENGAN CACHE MEMORI + LOCALSTORAGE) ====================
+        async function fetchRegionCached(cacheKey, url) {
+            if (regionMemoryCache.has(cacheKey)) return regionMemoryCache.get(cacheKey);
+            try {
+                const stored = localStorage.getItem("reg_" + cacheKey);
+                if (stored) {
+                    const parsed = JSON.parse(stored);
+                    if (Array.isArray(parsed) && parsed.length > 0) {
+                        regionMemoryCache.set(cacheKey, parsed);
+                        return parsed;
+                    }
+                }
+            } catch (_) {}
 
-            const { data } = await supabaseClient.from('demplot_monitoring').select('ID_Demplot').ilike('ID_Demplot', prefix + '%');
-            const existing = new Set();
-            if (data) data.forEach(row => {
-                const num = parseInt(row.ID_Demplot.split('_').pop());
-                if (!isNaN(num)) existing.add(num);
+            const res = await fetch(url);
+            if (!res.ok) throw new Error("HTTP " + res.status);
+            const data = await res.json();
+            regionMemoryCache.set(cacheKey, data);
+            try { localStorage.setItem("reg_" + cacheKey, JSON.stringify(data)); } catch (_) {}
+            return data;
+        }
+
+        function populateSelect(selectEl, placeholder, items) {
+            const frag = document.createDocumentFragment();
+            const def = document.createElement("option");
+            def.value = "";
+            def.textContent = placeholder;
+            frag.appendChild(def);
+            items.forEach((item) => {
+                const opt = document.createElement("option");
+                opt.value = item.id;
+                opt.dataset.name = item.name;
+                opt.textContent = toTitleCaseDisplay(item.name);
+                frag.appendChild(opt);
             });
+            selectEl.replaceChildren(frag);
+        }
 
-            let next = 1;
-            while (existing.has(next)) next++;
-            if (next > 999) next = 999;
+        async function loadProvinces() {
+            try {
+                const data = await fetchRegionCached("provinces", `${WILAYAH_API}/provinces.json`);
+                populateSelect(document.getElementById("selProvinsi"), "Pilih Prov", data);
+            } catch (e) {
+                console.error("Gagal muat provinsi:", e);
+            }
+        }
 
-            document.getElementById('idDemplot').value = prefix + "_" + next.toString().padStart(3, '0');
+        async function loadCities(pid) {
+            const selKota = document.getElementById("selKota");
+            const selKec = document.getElementById("selKecamatan");
+            populateSelect(selKec, "Pilih Kota Dulu", []);
+            if (!pid) {
+                populateSelect(selKota, "Pilih Prov Dulu", []);
+                return [];
+            }
+            populateSelect(selKota, "Memuat...", []);
+            try {
+                const data = await fetchRegionCached(`reg_${pid}`, `${WILAYAH_API}/regencies/${pid}.json`);
+                populateSelect(selKota, "Pilih Kota/Kab", data);
+                return data;
+            } catch (e) {
+                populateSelect(selKota, "Gagal muat", []);
+                return [];
+            }
+        }
+
+        async function loadDistricts(cid) {
+            const selKec = document.getElementById("selKecamatan");
+            if (!cid) {
+                populateSelect(selKec, "Pilih Kota Dulu", []);
+                return [];
+            }
+            populateSelect(selKec, "Memuat...", []);
+            try {
+                const data = await fetchRegionCached(`dist_${cid}`, `${WILAYAH_API}/districts/${cid}.json`);
+                populateSelect(selKec, "Pilih Kecamatan", data);
+                return data;
+            } catch (e) {
+                populateSelect(selKec, "Gagal muat", []);
+                return [];
+            }
+        }
+
+        async function onProvinceChanged(pid) {
+            await loadCities(pid);
+        }
+
+        async function onCityChanged(cid) {
+            await loadDistricts(cid);
+        }
+
+        async function onDistrictChanged() {
+            const prefix = getSelectedRegionPrefix();
+            if (prefix) await findNextEmptyId(prefix);
+        }
+
+        function getSelectedRegionPrefix() {
+            const pOpt = document.querySelector("#selProvinsi option:checked");
+            const kOpt = document.querySelector("#selKota option:checked");
+            const dOpt = document.querySelector("#selKecamatan option:checked");
+            if (!pOpt || !pOpt.value || !kOpt || !kOpt.value || !dOpt || !dOpt.value) return null;
+            const cleanP = getShortProv(pOpt.dataset.name || pOpt.textContent);
+            const cleanK = toPascalCaseID(kOpt.dataset.name || kOpt.textContent);
+            const cleanD = toPascalCaseID(dOpt.dataset.name || dOpt.textContent);
+            if (!cleanP || !cleanK || !cleanD) return null;
+            return `${cleanP}_${cleanK}_${cleanD}`;
+        }
+
+        async function restoreRegionDropdowns(provName, kotaName, kecInput) {
+            const selProv = document.getElementById("selProvinsi");
+            if (selProv.options.length <= 1) await loadProvinces();
+
+            const targetProv = normalizeRegion(provName);
+            let provVal = "";
+            for (let i = 1; i < selProv.options.length; i++) {
+                const optNorm = normalizeRegion(selProv.options[i].textContent);
+                if (targetProv && (targetProv === optNorm || (optNorm.length >= 5 && (targetProv.includes(optNorm) || optNorm.includes(targetProv))))) {
+                    provVal = selProv.options[i].value;
+                    break;
+                }
+            }
+            if (!provVal) return { prefix: null, kecLabel: "" };
+
+            selProv.value = provVal;
+            await loadCities(provVal);
+
+            const selKota = document.getElementById("selKota");
+            const targetKota = normalizeRegion(kotaName);
+            let kotaVal = "";
+            for (let i = 1; i < selKota.options.length; i++) {
+                const optNorm = normalizeRegion(selKota.options[i].textContent);
+                if (targetKota && (targetKota === optNorm || targetKota.includes(optNorm) || optNorm.includes(targetKota))) {
+                    kotaVal = selKota.options[i].value;
+                    break;
+                }
+            }
+            if (!kotaVal) return { prefix: null, kecLabel: "" };
+
+            selKota.value = kotaVal;
+            await loadDistricts(kotaVal);
+
+            const selKec = document.getElementById("selKecamatan");
+            const kecTargets = (Array.isArray(kecInput) ? kecInput : [kecInput]).map(normalizeRegion).filter(Boolean);
+            let kecVal = "";
+            let kecLabel = "";
+            for (const target of kecTargets) {
+                for (let i = 1; i < selKec.options.length; i++) {
+                    const optNorm = normalizeRegion(selKec.options[i].textContent);
+                    if (target === optNorm || target.includes(optNorm) || optNorm.includes(target)) {
+                        kecVal = selKec.options[i].value;
+                        kecLabel = selKec.options[i].textContent;
+                        break;
+                    }
+                }
+                if (kecVal) break;
+            }
+            if (kecVal) selKec.value = kecVal;
+
+            return { prefix: getSelectedRegionPrefix(), kecLabel };
+        }
+
+        function normalizeRegion(str) {
+            if (!str) return "";
+            return String(str)
+                .toLowerCase()
+                .replace(/\b(kabupaten|kota|kecamatan|kec\.|regency|city|district|suburb|village|municipality|town|kelurahan|desa|provinsi)\b/gi, "")
+                .replace(/[^a-z0-9\s]/g, "")
+                .trim()
+                .replace(/\s+/g, " ");
+        }
+
+        function toTitleCaseDisplay(str) {
+            return String(str || "")
+                .replace(/KABUPATEN |KOTA |KECAMATAN |KEC\. /gi, "")
+                .toLowerCase()
+                .split(" ")
+                .filter(Boolean)
+                .map(w => w.charAt(0).toUpperCase() + w.slice(1))
+                .join(" ");
+        }
+
+        function toPascalCaseID(str) {
+            return toTitleCaseDisplay(str).replace(/\s+/g, "");
+        }
+
+        function getFullProvince(shortProv) {
+            const map = {
+                "JATIM": "Jawa Timur", "JATENG": "Jawa Tengah", "JABAR": "Jawa Barat",
+                "DKI": "DKI Jakarta", "DIY": "DI Yogyakarta", "NTB": "Nusa Tenggara Barat",
+                "NTT": "Nusa Tenggara Timur", "SUMUT": "Sumatera Utara", "SUMBAR": "Sumatera Barat",
+                "SUMSEL": "Sumatera Selatan", "KALBAR": "Kalimantan Barat", "KALTENG": "Kalimantan Tengah",
+                "KALSEL": "Kalimantan Selatan", "KALTIM": "Kalimantan Timur", "KALTARA": "Kalimantan Utara",
+                "SULUT": "Sulawesi Utara", "SULTENG": "Sulawesi Tengah", "SULSEL": "Sulawesi Selatan",
+                "SULTRA": "Sulawesi Tenggara", "SULBAR": "Sulawesi Barat", "MALUT": "Maluku Utara",
+                "PABAR": "Papua Barat", "PAPBAR": "Papua Barat", "BABEL": "Kepulauan Bangka Belitung",
+                "KEPRI": "Kepulauan Riau"
+            };
+            const upper = String(shortProv || "").toUpperCase();
+            return map[upper] || String(shortProv || "").replace(/([a-z])([A-Z]+)/g, "$1 $2");
         }
 
         function getShortProv(fullName) {
-            const n = fullName.toUpperCase().trim();
-            const provinceMap = {
+            const n = String(fullName || "").toUpperCase().trim();
+            const map = {
                 "ACEH": "Aceh", "SUMATERA UTARA": "Sumut", "SUMATERA BARAT": "Sumbar",
                 "RIAU": "Riau", "JAMBI": "Jambi", "SUMATERA SELATAN": "Sumsel",
                 "BENGKULU": "Bengkulu", "LAMPUNG": "Lampung", "KEPULAUAN BANGKA BELITUNG": "Babel",
@@ -832,154 +1220,585 @@
                 "PAPUA BARAT": "Papbar", "PAPUA SELATAN": "Papsel", "PAPUA TENGAH": "Papteng",
                 "PAPUA PEGUNUNGAN": "Papeg", "PAPUA BARAT DAYA": "PapbarDaya"
             };
-            for (const [key, value] of Object.entries(provinceMap)) {
-                if (n.includes(key)) return value;
+            for (const [k, v] of Object.entries(map)) {
+                if (n.includes(k)) return v;
             }
             return toPascalCaseID(fullName);
         }
 
-        function normalize(str) {
-            if (!str) return '';
-            return str.toLowerCase().replace(/\b(kabupaten|kota|kecamatan|kec\.|regency|city|district|suburb|village|municipality|town|kelurahan|desa|provinsi)\b/gi, '').replace(/[^a-z0-9\s]/g, '').trim().replace(/\s+/g, ' ');
-        }
-
-        function toTitleCaseDisplay(str) {
-            return str.replace(/KABUPATEN |KOTA |KECAMATAN |KEC\. /gi, "").toLowerCase().split(' ').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
-        }
-
-        function toPascalCaseID(str) {
-            return str.replace(/KABUPATEN |KOTA |KECAMATAN |KEC\. /gi, "").toLowerCase().split(' ').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join('');
-        }
-
-        async function loadProvinces() {
-            const res = await fetch("https://www.emsifa.com/api-wilayah-indonesia/api/provinces.json");
-            const data = await res.json();
-            let html = '<option value="">Pilih Prov</option>';
-            data.forEach(p => html += `<option value="${p.id}" data-name="${p.name}">${toTitleCaseDisplay(p.name)}</option>`);
-            document.getElementById('selProvinsi').innerHTML = html;
-        }
-
-        async function loadCities(pid) {
-            if (!pid) return;
-            const res = await fetch(`https://www.emsifa.com/api-wilayah-indonesia/api/regencies/${pid}.json`);
-            const data = await res.json();
-            let html = '<option value="">Pilih Kota</option>';
-            data.forEach(c => html += `<option value="${c.id}" data-name="${c.name}">${toTitleCaseDisplay(c.name)}</option>`);
-            document.getElementById('selKota').innerHTML = html;
-        }
-
-        async function loadDistricts(cid) {
-            if (!cid) return;
-            const res = await fetch(`https://www.emsifa.com/api-wilayah-indonesia/api/districts/${cid}.json`);
-            const data = await res.json();
-            let html = '<option value="">Pilih Kecamatan</option>';
-            data.forEach(d => html += `<option value="${d.id}" data-name="${d.name}">${toTitleCaseDisplay(d.name)}</option>`);
-            document.getElementById('selKecamatan').innerHTML = html;
-        }
-
-        // ==================== AUTH ====================
-        async function checkSession() {
-            const { data: { user } } = await supabaseClient.auth.getUser();
-            if (user) {
-                activeUser = user;
-                const { data: member } = await supabaseClient.from('members').select('full_name').eq('id', user.id).single();
-                const displayName = member?.full_name || user.email;
-                document.getElementById('userNameDisplay').innerText = "User: " + displayName;
-                document.getElementById('appView').classList.remove('hidden-view');
-                document.getElementById('authView').classList.add('hidden-view');
-            } else {
-                document.getElementById('authView').classList.remove('hidden-view');
+        // ==================== SUBMIT DATA (OFFLINE FIRST + AUTO SYNC) ====================
+        async function submitData() {
+            const id = document.getElementById("idDemplot").value.trim();
+            if (!id) {
+                showToast("ID Demplot Wajib Diisi!");
+                return;
             }
+
+            const btn = document.getElementById("btnSubmitData");
+            btn.disabled = true;
+            setLoading(true, "Menyimpan ke Memori...");
+
+            try {
+                const activePhotos = photoSlots.filter(Boolean);
+                const payload = {
+                    id_demplot: id,
+                    nama_pemilik: document.getElementById("namaPemilik").value.trim(),
+                    telepon: document.getElementById("telepon").value.trim(),
+                    luasan: document.getElementById("luasan").value.trim(),
+                    luas_potensi: cleanNumericOrNull(document.getElementById("luasPotensi").value),
+                    lokasi: formatLokasiBaku(document.getElementById("lokasiGPS").value),
+                    tgl_tanam: document.getElementById("tglTanam").value || null,
+                    p1: document.getElementById("p1").value || null,
+                    p2: document.getElementById("p2").value || null,
+                    p3: document.getElementById("p3").value || null,
+                    p4: document.getElementById("p4").value || null,
+                    p5: document.getElementById("p5").value || null,
+                    keterangan: document.getElementById("keterangan").value.trim(),
+                    last_updated_by: currentUserName,
+                    photos: activePhotos,
+                    timestamp: Date.now()
+                };
+
+                await saveToPending(payload);
+                resetForm(false);
+                showToast("Tersimpan di HP (Draft)");
+
+                if (navigator.onLine) {
+                    const syncResult = await processPendingQueue((msg) => setLoading(true, msg));
+                    showToast(syncResult, 3500);
+                } else {
+                    showToast("Offline: Data tersimpan di Draft, akan diupload saat online.", 3500);
+                }
+            } catch (e) {
+                console.error("SAVE_ERROR", e);
+                showErrorModal("SAVE ERROR:\n" + (e.message || e));
+            } finally {
+                setLoading(false);
+                btn.disabled = false;
+            }
+        }
+
+        // ==================== UPLOAD DRIVE & SYNC SUPABASE ====================
+        async function uploadToDrive(dataUrl, fileName) {
+            try {
+                const base64 = dataUrl.includes(",") ? dataUrl.split(",")[1] : dataUrl;
+                const res = await fetch(GAS_URL, {
+                    method: "POST",
+                    headers: { "Content-Type": "text/plain;charset=utf-8" },
+                    redirect: "follow",
+                    body: JSON.stringify({ filename: fileName, image: base64 })
+                });
+                if (!res.ok) return null;
+                const j = await res.json();
+                return j.status === "success" && j.url ? j.url : null;
+            } catch (e) {
+                console.error("DRIVE_UPLOAD", e);
+                return null;
+            }
+        }
+
+        async function processPendingQueue(onProgress = () => {}) {
+            if (isSyncing) return "Sinkronisasi sedang berjalan...";
+            isSyncing = true;
+
+            try {
+                const pending = await getAllPending();
+                if (pending.length === 0) return "Data sudah sinkron ke Server";
+
+                // 1. Ambil metadata minimal (created_by & Luas Potensi Pasar) per batch 100 ID
+                const pendingIds = [...new Set(pending.map(p => p.id_demplot).filter(Boolean))];
+                const cloudMetaById = new Map();
+                try {
+                    for (let i = 0; i < pendingIds.length; i += 100) {
+                        const batch = pendingIds.slice(i, i + 100);
+                        const { data, error } = await supabaseClient
+                            .from("demplot_monitoring")
+                            .select('ID_Demplot, created_by, "Luas Potensi Pasar"')
+                            .in("ID_Demplot", batch);
+                        if (error) throw error;
+                        (data || []).forEach((row) => {
+                            if (row["ID_Demplot"]) cloudMetaById.set(row["ID_Demplot"], row);
+                        });
+                    }
+                } catch (e) {
+                    console.error("SYNC_META_ERROR", e);
+                    return "Gagal memeriksa data server. Draft tetap aman di HP.";
+                }
+
+                let successCount = 0;
+                let failCount = 0;
+                let lastSyncError = "";
+
+                for (const item of pending) {
+                    try {
+                        if (!item.id_demplot) {
+                            failCount++;
+                            lastSyncError = "Ada draft dengan ID kosong.";
+                            continue;
+                        }
+
+                        onProgress(`Upload Foto: ${item.id_demplot}...`);
+
+                        const rawPhotos = Array.isArray(item.photos) ? item.photos : [];
+                        const finalUrls = [];
+                        let hasNewDriveUpload = false;
+
+                        for (let i = 0; i < rawPhotos.length; i++) {
+                            const p = String(rawPhotos[i] || "").trim();
+                            if (!p) continue;
+                            if (/^https?:\/\//i.test(p)) {
+                                finalUrls.push(p);
+                            } else {
+                                const fileName = `IMG_${item.id_demplot}_${Date.now()}_${i}.jpg`;
+                                const driveLink = await uploadToDrive(p, fileName);
+                                if (driveLink) {
+                                    finalUrls.push(driveLink);
+                                    hasNewDriveUpload = true;
+                                } else {
+                                    // Pertahankan foto lokal agar bisa di-retry tanpa hilang
+                                    finalUrls.push(p);
+                                }
+                            }
+                        }
+
+                        // Cache link Drive yg sudah berhasil ke draft lokal agar tidak diupload ulang
+                        if (hasNewDriveUpload) {
+                            await saveToPending({ ...item, photos: finalUrls });
+                        }
+
+                        // Cegah hapus draft / kirim dataURL lokal ke Supabase jika ada foto gagal upload
+                        const hasUnuploadedLocal = finalUrls.some(u => u && !/^https?:\/\//i.test(u));
+                        if (hasUnuploadedLocal) {
+                            failCount++;
+                            lastSyncError = `Foto ${item.id_demplot} belum seluruhnya terunggah ke Google Drive.`;
+                            continue;
+                        }
+
+                        onProgress(`Mengirim data ${item.id_demplot} ke server...`);
+
+                        const existingRow = cloudMetaById.get(item.id_demplot);
+                        const existingCreator = existingRow && existingRow["created_by"] ? String(existingRow["created_by"]).trim() : "";
+                        const finalCreator = existingCreator || item.last_updated_by || currentUserName;
+
+                        const existingPotensi = existingRow ? cleanNumericOrNull(existingRow["Luas Potensi Pasar"]) : null;
+                        const finalPotensi = cleanNumericOrNull(item.luas_potensi) ?? existingPotensi;
+
+                        const cloudPayload = {
+                            "ID_Demplot": item.id_demplot,
+                            "Nama Pemilik Demplot": cleanText(item.nama_pemilik) || "-",
+                            "Telepon": item.telepon && item.telepon.trim() ? item.telepon.trim() : "-",
+                            "Lokasi Demplot": formatLokasiBaku(item.lokasi),
+                            "Foto": finalUrls.join(","),
+                            "Luasan Demplot": cleanNumericOrNull(item.luasan) ?? "0",
+                            "Luas Potensi Pasar": finalPotensi,
+                            "Tanggal Tanam": fixDate(item.tgl_tanam),
+                            "Tanggal Perlakuan 1": fixDate(item.p1),
+                            "Tanggal Perlakuan 2": fixDate(item.p2),
+                            "Tanggal Perlakuan 3": fixDate(item.p3),
+                            "Tanggal Perlakuan 4": fixDate(item.p4),
+                            "Tanggal Perlakuan 5": fixDate(item.p5),
+                            "Keterangan": cleanText(item.keterangan) || "-",
+                            "last_edited": item.last_updated_by || currentUserName,
+                            "created_by": finalCreator
+                        };
+
+                        const { error } = await supabaseClient
+                            .from("demplot_monitoring")
+                            .upsert(cloudPayload);
+                        if (error) throw error;
+
+                        // Draft lokal dihapus hanya setelah upsert Supabase berhasil
+                        await deleteFromPending(item.id_demplot);
+                        successCount++;
+                    } catch (e) {
+                        console.error("SYNC_ITEM_ERROR", item.id_demplot, e);
+                        lastSyncError = e.message || "Unknown Server Error";
+                        failCount++;
+                    }
+                }
+
+                await refreshPendingUI();
+                return failCount === 0
+                    ? `Sinkronisasi Selesai (${successCount} berhasil)`
+                    : `Berhasil: ${successCount} | Gagal: ${failCount}. ${lastSyncError}`;
+            } finally {
+                isSyncing = false;
+            }
+        }
+
+        // ==================== MODAL DRAFT & EDIT LUAS/POTENSI ====================
+        async function openDraftModal() {
+            await refreshPendingUI();
+            const summary = document.getElementById("draftSummaryText");
+            const list = document.getElementById("draftList");
+            const retryBtn = document.getElementById("btnRetrySyncAll");
+            list.innerHTML = "";
+
+            if (pendingCacheList.length === 0) {
+                summary.textContent = "Semua data sudah berhasil terupload ke server.";
+                retryBtn.classList.add("hidden");
+            } else {
+                summary.textContent = `Ada ${pendingCacheList.length} data yang belum masuk Supabase. Ketuk ikon pensil untuk mengedit luas & potensi lahan.`;
+                retryBtn.classList.remove("hidden");
+
+                pendingCacheList.forEach((item) => {
+                    const card = document.createElement("div");
+                    card.className = "bg-gray-50 border border-gray-200 rounded-2xl p-3 flex items-center justify-between gap-2";
+                    card.innerHTML = `
+                        <div class="min-w-0">
+                            <div class="font-mono text-xs font-bold text-gray-800 truncate">${escapeHtml(item.id_demplot)}</div>
+                            <div class="text-xs text-gray-600 truncate">Pemilik: ${escapeHtml(item.nama_pemilik || "-")}</div>
+                            <div class="text-[11px] text-blue-600 font-semibold">Luas: ${escapeHtml(item.luasan || "0")} Ha | Potensi: ${escapeHtml(item.luas_potensi || "-")} Ha</div>
+                        </div>
+                    `;
+                    const editBtn = document.createElement("button");
+                    editBtn.type = "button";
+                    editBtn.className = "w-9 h-9 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0";
+                    editBtn.innerHTML = `<i class="fas fa-pen text-xs"></i>`;
+                    editBtn.onclick = () => openEditDraftModal(item);
+                    card.appendChild(editBtn);
+                    list.appendChild(card);
+                });
+            }
+
+            document.getElementById("draftModal").classList.remove("hidden");
+        }
+
+        function closeDraftModal() {
+            document.getElementById("draftModal").classList.add("hidden");
+        }
+
+        function openEditDraftModal(item) {
+            editingDraftId = item.id_demplot;
+            document.getElementById("editDraftTitle").textContent = `Edit Luas & Potensi: ${item.id_demplot}`;
+            document.getElementById("tempEditLuas").value = item.luasan || "";
+            document.getElementById("tempEditPotensi").value = item.luas_potensi || "";
+            document.getElementById("editDraftModal").classList.remove("hidden");
+        }
+
+        function closeEditDraftModal() {
+            editingDraftId = null;
+            document.getElementById("editDraftModal").classList.add("hidden");
+        }
+
+        async function saveDraftEdit() {
+            if (!editingDraftId) return;
+            const existing = await getPendingById(editingDraftId);
+            if (!existing) {
+                closeEditDraftModal();
+                return;
+            }
+            const updated = {
+                ...existing,
+                luasan: document.getElementById("tempEditLuas").value.trim(),
+                luas_potensi: cleanNumericOrNull(document.getElementById("tempEditPotensi").value)
+            };
+            await saveToPending(updated);
+            closeEditDraftModal();
+            openDraftModal();
+            showToast("Draft diperbarui.");
+        }
+
+        async function retrySyncAllFromModal() {
+            closeDraftModal();
+            setLoading(true, "Menyinkronkan data...");
+            try {
+                const res = await processPendingQueue((msg) => setLoading(true, msg));
+                showToast(res, 3500);
+            } catch (e) {
+                showErrorModal("SYNC ERROR:\n" + (e.message || e));
+            } finally {
+                setLoading(false);
+            }
+        }
+
+        // ==================== AUTH & RESET PASSWORD ====================
+        function setAuthMessage(text, type) {
+            const box = document.getElementById("authMsg");
+            if (!text) {
+                box.textContent = "";
+                box.className = "hidden mt-4 text-xs font-semibold rounded-xl p-3 text-center leading-relaxed";
+                return;
+            }
+            box.textContent = text;
+            box.className = type === "success"
+                ? "mt-4 text-xs font-semibold rounded-xl p-3 text-center leading-relaxed bg-emerald-50 text-emerald-700 border border-emerald-200"
+                : "mt-4 text-xs font-semibold rounded-xl p-3 text-center leading-relaxed bg-red-50 text-red-700 border border-red-200";
+        }
+
+        function switchAuthView(mode) {
+            setAuthMessage("");
+            document.getElementById("loginForm").classList.toggle("hidden", mode !== "login");
+            document.getElementById("registerForm").classList.toggle("hidden", mode !== "register");
+            document.getElementById("forgotForm").classList.toggle("hidden", mode !== "forgot");
+            document.getElementById("resetForm").classList.toggle("hidden", mode !== "reset");
+
+            const titles = {
+                login: "Aplikasi Demplot Calsindo",
+                register: "Daftar Akun Baru",
+                forgot: "Lupa Password",
+                reset: "Buat Password Baru"
+            };
+            document.getElementById("authTitle").textContent = titles[mode] || titles.login;
+
+            if (mode === "forgot") {
+                const typed = document.getElementById("authEmail").value.trim();
+                if (typed) document.getElementById("forgotEmail").value = typed;
+            } else if (mode === "reset") {
+                document.getElementById("resetNewPass").value = "";
+                document.getElementById("resetConfirmPass").value = "";
+                document.getElementById("chkShowResetPass").checked = false;
+                toggleResetPassVisibility();
+            }
+        }
+
+        function toggleResetPassVisibility() {
+            const type = document.getElementById("chkShowResetPass").checked ? "text" : "password";
+            document.getElementById("resetNewPass").type = type;
+            document.getElementById("resetConfirmPass").type = type;
+        }
+
+        function openResetPasswordScreen(email) {
+            recoveryEmail = email || "";
+            document.getElementById("appView").classList.add("hidden-view");
+            document.getElementById("authView").classList.remove("hidden-view");
+            document.getElementById("resetAccountInfo").textContent = recoveryEmail
+                ? `Buat password baru untuk akun ${recoveryEmail} (minimal 6 karakter).`
+                : "Masukkan password baru untuk akun Anda (minimal 6 karakter).";
+            switchAuthView("reset");
+        }
+
+        function clearAuthUrlParams() {
+            try {
+                if (window.history && window.history.replaceState && /^https?:$/i.test(window.location.protocol)) {
+                    window.history.replaceState(null, "", window.location.pathname);
+                }
+            } catch (_) {}
+        }
+
+        async function resolveDisplayName(user) {
+            if (!user) return "Belum Login";
+            const metaName = user.user_metadata && user.user_metadata.full_name ? String(user.user_metadata.full_name).trim() : "";
+            if (metaName) {
+                try { localStorage.setItem("calsindo_user_name", metaName); } catch (_) {}
+                return metaName;
+            }
+            try {
+                const { data: member } = await supabaseClient.from("members").select("full_name").eq("id", user.id).single();
+                if (member && member.full_name) {
+                    try { localStorage.setItem("calsindo_user_name", member.full_name); } catch (_) {}
+                    return member.full_name;
+                }
+            } catch (_) {}
+            const cached = (() => { try { return localStorage.getItem("calsindo_user_name"); } catch (_) { return null; } })();
+            return cached || user.email || "Petugas";
+        }
+
+        async function enterAppWithSession(session) {
+            activeUser = session.user;
+            currentUserName = await resolveDisplayName(activeUser);
+            document.getElementById("userNameDisplay").textContent = "User: " + currentUserName;
+            document.getElementById("authView").classList.add("hidden-view");
+            document.getElementById("appView").classList.remove("hidden-view");
         }
 
         async function handleLogin() {
-            const email = document.getElementById('authEmail').value.trim();
-            const pass = document.getElementById('authPass').value.trim();
-            if (!email || !pass) return alert("Email dan Password harus diisi!");
-            const { error } = await supabaseClient.auth.signInWithPassword({ email, password: pass });
-            if (error) alert("Login gagal: " + error.message);
-            else checkSession();
-        }
-
-        async function handleRegister() {
-            const name = document.getElementById('regName').value.trim();
-            const email = document.getElementById('regEmail').value.trim();
-            const pass = document.getElementById('regPass').value.trim();
-            if (!name || !email || !pass) return alert("Nama, Email, dan Password harus diisi!");
-            
-            const { data, error } = await supabaseClient.auth.signUp({ email, password: pass });
-            if (error) return alert("Registrasi gagal: " + error.message);
-
-            const { error: memberError } = await supabaseClient.from('members').insert({
-                id: data.user.id,
-                full_name: name,
-                email: email,
-                role: 'petugas'
-            });
-
-            if (memberError) alert("Gagal menyimpan nama: " + memberError.message);
-            else {
-                alert("Akun berhasil dibuat! Silakan login.");
-                showLoginForm();
+            const email = document.getElementById("authEmail").value.trim();
+            const pass = document.getElementById("authPass").value;
+            if (!email || !pass) { setAuthMessage("Email dan Password wajib diisi!", "error"); return; }
+            const btn = document.getElementById("btnLogin");
+            btn.disabled = true; btn.textContent = "Memeriksa..."; setAuthMessage("");
+            try {
+                const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password: pass });
+                if (error) throw error;
+                await enterAppWithSession(data.session);
+            } catch (err) {
+                setAuthMessage("Login gagal: " + (err.message || "Periksa email & password."), "error");
+            } finally {
+                btn.disabled = false; btn.textContent = "LOGIN";
             }
         }
 
+        async function handleRegister() {
+            const name = document.getElementById("regName").value.trim();
+            const email = document.getElementById("regEmail").value.trim();
+            const pass = document.getElementById("regPass").value;
+            if (!name || !email || !pass) { setAuthMessage("Nama, Email, dan Password wajib diisi!", "error"); return; }
+            if (pass.length < 6) { setAuthMessage("Password minimal 6 karakter!", "error"); return; }
+
+            const btn = document.getElementById("btnRegister");
+            btn.disabled = true; btn.textContent = "Mendaftar..."; setAuthMessage("");
+            try {
+                const { data, error } = await supabaseClient.auth.signUp({
+                    email,
+                    password: pass,
+                    options: { data: { full_name: name } }
+                });
+                if (error) throw error;
+                if (data.user) {
+                    try {
+                        await supabaseClient.from("members").insert({ id: data.user.id, full_name: name, email, role: "petugas" });
+                    } catch (_) {}
+                }
+                switchAuthView("login");
+                document.getElementById("authEmail").value = email;
+                setAuthMessage("Akun berhasil dibuat! Silakan login.", "success");
+            } catch (err) {
+                setAuthMessage("Registrasi gagal: " + (err.message || "Coba lagi."), "error");
+            } finally {
+                btn.disabled = false; btn.textContent = "DAFTAR";
+            }
+        }
+
+        async function handleForgotPassword() {
+            const email = document.getElementById("forgotEmail").value.trim();
+            if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+                setAuthMessage("Masukkan alamat email yang valid!", "error");
+                return;
+            }
+            const btn = document.getElementById("btnSendReset");
+            btn.disabled = true; btn.textContent = "Mengirim link..."; setAuthMessage("");
+            try {
+                const redirectTo = window.location.origin + window.location.pathname;
+                const { error } = await supabaseClient.auth.resetPasswordForEmail(email, { redirectTo });
+                if (error) throw error;
+                setAuthMessage(`Link reset password telah dikirim ke ${email}. Cek Inbox atau folder Spam Anda.`, "success");
+            } catch (err) {
+                const msg = err && err.message ? err.message : "Gagal mengirim email.";
+                if (/rate limit|security purposes|only request/i.test(msg)) {
+                    setAuthMessage("Terlalu banyak permintaan. Tunggu beberapa saat sebelum mencoba lagi.", "error");
+                } else {
+                    setAuthMessage("Gagal mengirim link reset: " + msg, "error");
+                }
+            } finally {
+                btn.disabled = false; btn.textContent = "KIRIM LINK RESET";
+            }
+        }
+
+        async function handleUpdatePassword() {
+            const p1 = document.getElementById("resetNewPass").value;
+            const p2 = document.getElementById("resetConfirmPass").value;
+            if (!p1 || !p2) { setAuthMessage("Password baru dan konfirmasi wajib diisi!", "error"); return; }
+            if (p1.length < 6) { setAuthMessage("Password minimal 6 karakter!", "error"); return; }
+            if (p1 !== p2) { setAuthMessage("Konfirmasi password tidak cocok!", "error"); return; }
+
+            const btn = document.getElementById("btnUpdatePass");
+            btn.disabled = true; btn.textContent = "Menyimpan..."; setAuthMessage("");
+            try {
+                const { error } = await supabaseClient.auth.updateUser({ password: p1 });
+                if (error) throw error;
+                isPasswordRecoveryMode = false;
+                clearAuthUrlParams();
+                await supabaseClient.auth.signOut();
+                switchAuthView("login");
+                if (recoveryEmail) document.getElementById("authEmail").value = recoveryEmail;
+                setAuthMessage("Password berhasil diubah! Silakan login dengan password baru Anda.", "success");
+            } catch (err) {
+                setAuthMessage("Gagal memperbarui password: " + (err.message || "Coba lagi."), "error");
+            } finally {
+                btn.disabled = false; btn.textContent = "SIMPAN PASSWORD BARU";
+            }
+        }
+
+        async function cancelResetPassword() {
+            isPasswordRecoveryMode = false;
+            clearAuthUrlParams();
+            try { await supabaseClient.auth.signOut(); } catch (_) {}
+            switchAuthView("login");
+        }
+
         async function handleLogout() {
+            if (!confirm("Yakin ingin keluar?")) return;
             await supabaseClient.auth.signOut();
+            try { localStorage.removeItem("calsindo_user_name"); } catch (_) {}
             location.reload();
-        }
-
-        function showRegisterForm() {
-            document.getElementById('loginForm').classList.add('hidden');
-            document.getElementById('registerForm').classList.remove('hidden');
-        }
-
-        function showLoginForm() {
-            document.getElementById('registerForm').classList.add('hidden');
-            document.getElementById('loginForm').classList.remove('hidden');
-        }
-
-        // Menampilkan Data Tersimpan Saat Nearby Modal Dipilih
-        function prefillFromExisting(idDemplot) {
-            const record = currentNearbyRecords.find(r => r["ID_Demplot"] === idDemplot);
-            if (!record) return;
-
-            document.getElementById('locationChoiceModal').classList.add('hidden');
-            
-            document.getElementById('idDemplot').value = record["ID_Demplot"] || "";
-            document.getElementById('namaPemilik').value = record["Nama Pemilik Demplot"] || "";
-            document.getElementById('telepon').value = record["Telepon"] || "";
-            document.getElementById('luasan').value = record["Luasan Demplot"] || "";
-            document.getElementById('lokasiGPS').value = record["Lokasi Demplot"] || "";
-            document.getElementById('tglTanam').value = record["Tanggal Tanam"] || "";
-            document.getElementById('p1').value = record["Tanggal Perlakuan 1"] || "";
-            document.getElementById('p2').value = record["Tanggal Perlakuan 2"] || "";
-            document.getElementById('p3').value = record["Tanggal Perlakuan 3"] || "";
-            document.getElementById('p4').value = record["Tanggal Perlakuan 4"] || "";
-            document.getElementById('p5').value = record["Tanggal Perlakuan 5"] || ""; // PREFILL P5
-
-            existingPhotoUrls = record["Foto"] ? record["Foto"].split(',').filter(p => p.trim() !== '') : [];
-            displayExistingPhotos();
         }
 
         // ==================== INIT ====================
         window.onload = async () => {
+            document.getElementById("sharedCameraInput").addEventListener("change", handleSharedPhotoPicked);
+            document.getElementById("sharedGalleryInput").addEventListener("change", handleSharedPhotoPicked);
+
             await initDB();
-            initPhotoGrid();
-            checkSession();
-            await loadProvinces();
-            
-            if ('serviceWorker' in navigator) {
-                navigator.serviceWorker.register('service-worker.js').catch(err => console.log("Service Worker failed", err));
+            renderPhotoGrid();
+            loadProvinces();
+
+            if ("serviceWorker" in navigator) {
+                navigator.serviceWorker.register("service-worker.js").catch(() => {});
             }
-            
-            window.addEventListener('online', async () => {
+
+            window.addEventListener("online", async () => {
                 const pending = await getAllPending();
-                if (pending.length > 0) {
-                    const result = await processPendingQueue();
-                    console.log("Auto sync result:", result);
+                if (pending.length > 0 && activeUser) {
+                    const res = await processPendingQueue();
+                    showToast(res, 3000);
                 }
             });
+
+            const rawHash = window.location.hash || "";
+            const rawSearch = window.location.search || "";
+            const hashParams = new URLSearchParams(rawHash.replace(/^#/, ""));
+            const searchParams = new URLSearchParams(rawSearch);
+            const isRecoveryUrl =
+                hashParams.get("type") === "recovery" ||
+                searchParams.get("type") === "recovery" ||
+                rawHash.includes("type=recovery") ||
+                rawSearch.includes("type=recovery");
+            const authUrlError = hashParams.get("error_description") || searchParams.get("error_description") || hashParams.get("error") || searchParams.get("error");
+
+            supabaseClient.auth.onAuthStateChange((event, session) => {
+                if (event === "PASSWORD_RECOVERY") {
+                    isPasswordRecoveryMode = true;
+                    openResetPasswordScreen(session && session.user ? session.user.email : "");
+                }
+            });
+
+            if (authUrlError) {
+                clearAuthUrlParams();
+                document.getElementById("authView").classList.remove("hidden-view");
+                switchAuthView("forgot");
+                setAuthMessage("Link reset password tidak valid atau sudah kadaluarsa. Silakan minta link baru.", "error");
+                return;
+            }
+
+            if (isRecoveryUrl || isPasswordRecoveryMode) {
+                isPasswordRecoveryMode = true;
+                let { data: { session } } = await supabaseClient.auth.getSession();
+                if (!session && hashParams.get("access_token") && hashParams.get("refresh_token")) {
+                    const { data: setRes } = await supabaseClient.auth.setSession({
+                        access_token: hashParams.get("access_token"),
+                        refresh_token: hashParams.get("refresh_token")
+                    });
+                    session = setRes ? setRes.session : null;
+                }
+                if (!session && searchParams.get("token_hash")) {
+                    const { data: otpRes } = await supabaseClient.auth.verifyOtp({
+                        token_hash: searchParams.get("token_hash"),
+                        type: "recovery"
+                    });
+                    session = otpRes ? otpRes.session : null;
+                }
+                if (session) {
+                    openResetPasswordScreen(session.user ? session.user.email : "");
+                } else {
+                    isPasswordRecoveryMode = false;
+                    clearAuthUrlParams();
+                    document.getElementById("authView").classList.remove("hidden-view");
+                    switchAuthView("forgot");
+                    setAuthMessage("Sesi reset tidak ditemukan atau sudah kadaluarsa. Silakan kirim ulang link baru.", "error");
+                }
+                return;
+            }
+
+            const { data: { session } } = await supabaseClient.auth.getSession();
+            if (isPasswordRecoveryMode) return;
+
+            if (session) {
+                await enterAppWithSession(session);
+            } else {
+                document.getElementById("authView").classList.remove("hidden-view");
+                switchAuthView("login");
+            }
         };
     </script>
 </body>
