@@ -149,6 +149,7 @@
                 <div>
                     <label class="block text-[10px] font-bold text-gray-400 mb-1 uppercase">ID Demplot (Auto)</label>
                     <input type="text" id="idDemplot" readonly placeholder="Otomatis dari lokasi/wilayah" class="w-full border border-gray-300 bg-gray-100 text-gray-700 rounded-xl p-3 font-mono font-bold tracking-tight outline-none">
+                    <p id="formModeLabel" class="text-[11px] text-gray-500 mt-1">Mode: belum ada ID</p>
                 </div>
                 <div>
                     <label class="block text-[10px] font-bold text-gray-400 mb-1 uppercase">Nama Pemilik</label>
@@ -354,6 +355,9 @@
 
         let lastDetectedLat = null;
         let lastDetectedLng = null;
+        // empty | create | update | legacy
+        // legacy = draft lama tanpa penanda, tetap di-upsert (tidak digeser ID-nya)
+        let formIntent = "empty";
 
         // 4 slot foto: null atau string (URL "https://..." atau "data:image/jpeg;base64,...")
         let photoSlots = [null, null, null, null];
@@ -400,6 +404,12 @@
             if (!val) return null;
             const s = String(val).trim();
             return /^\d{4}-\d{2}-\d{2}$/.test(s) ? s : null;
+        }
+
+        function toDateInputValue(val) {
+            if (!val) return "";
+            const m = String(val).trim().match(/^(\d{4}-\d{2}-\d{2})/);
+            return m ? m[1] : "";
         }
 
         function cleanText(val) {
@@ -685,21 +695,41 @@
             document.getElementById("keterangan").value = "";
             photoSlots = [null, null, null, null];
             renderPhotoGrid();
+            applyFormIntent("empty");
         }
 
-        async function fillFormData(record, toastMessage) {
+        function applyFormIntent(intent) {
+            formIntent = intent || "empty";
+            const el = document.getElementById("formModeLabel");
+            if (!el) return;
+            if (formIntent === "create") {
+                el.textContent = "Mode: data baru. ID dicek ulang saat simpan agar tidak menimpa data orang lain.";
+                el.className = "text-[11px] text-emerald-700 mt-1 font-semibold";
+            } else if (formIntent === "update") {
+                el.textContent = "Mode: perbarui data yang sudah ada di server.";
+                el.className = "text-[11px] text-amber-700 mt-1 font-semibold";
+            } else if (formIntent === "legacy") {
+                el.textContent = "Mode: draft lama. Disimpan sebagai pembaruan, ID tidak digeser.";
+                el.className = "text-[11px] text-gray-600 mt-1 font-semibold";
+            } else {
+                el.textContent = "Mode: belum ada ID";
+                el.className = "text-[11px] text-gray-500 mt-1";
+            }
+        }
+
+        async function fillFormData(record, toastMessage, intent) {
             document.getElementById("idDemplot").value = record.id_demplot || "";
             document.getElementById("namaPemilik").value = record.nama_pemilik || "";
             document.getElementById("telepon").value = record.telepon || "";
             document.getElementById("luasan").value = record.luasan ?? "";
             document.getElementById("luasPotensi").value = record.luas_potensi ?? "";
             document.getElementById("lokasiGPS").value = record.lokasi || "";
-            document.getElementById("tglTanam").value = record.tgl_tanam || "";
-            document.getElementById("p1").value = record.p1 || "";
-            document.getElementById("p2").value = record.p2 || "";
-            document.getElementById("p3").value = record.p3 || "";
-            document.getElementById("p4").value = record.p4 || "";
-            document.getElementById("p5").value = record.p5 || "";
+            document.getElementById("tglTanam").value = toDateInputValue(record.tgl_tanam);
+            document.getElementById("p1").value = toDateInputValue(record.p1);
+            document.getElementById("p2").value = toDateInputValue(record.p2);
+            document.getElementById("p3").value = toDateInputValue(record.p3);
+            document.getElementById("p4").value = toDateInputValue(record.p4);
+            document.getElementById("p5").value = toDateInputValue(record.p5);
             document.getElementById("keterangan").value = record.keterangan || "";
 
             // Restore 4 slot foto (baik URL Drive maupun dataURL offline)
@@ -720,6 +750,12 @@
                 const restoredKec = parts[2].replace(/([a-z])([A-Z]+)/g, "$1 $2");
                 restoreRegionDropdowns(restoredProv, restoredKota, restoredKec);
             }
+
+            if (intent) applyFormIntent(intent);
+            else if (record && record.intent === "create") applyFormIntent("create");
+            else if (record && record.intent === "update") applyFormIntent("update");
+            else if (record && record._fromLocal) applyFormIntent("legacy");
+            else applyFormIntent("update");
 
             if (toastMessage) showToast(toastMessage);
         }
@@ -794,19 +830,52 @@
             return next;
         }
 
+        async function allocateNextId(prefix) {
+            const [cloudIds, localPending] = await Promise.all([
+                fetchCloudIdsByPrefix(prefix),
+                getAllPending()
+            ]);
+            const localIds = localPending.map(p => p.id_demplot);
+            const nextNum = firstMissingSequenceNumber([...cloudIds, ...localIds], prefix);
+            return `${prefix}_${String(nextNum).padStart(3, "0")}`;
+        }
+
+        function createIdTakenByOther(existingRow, item) {
+            if (!existingRow) return false;
+            const owner = String(existingRow["created_by"] || existingRow.created_by || "").trim();
+            const me = String((item && item.last_updated_by) || currentUserName || "").trim();
+            if (!owner || !me || owner !== me) return true;
+            const cloudName = String(existingRow["Nama Pemilik Demplot"] || existingRow.nama_pemilik || "").trim().toLowerCase();
+            const draftName = String((item && item.nama_pemilik) || "").trim().toLowerCase();
+            if (!cloudName || !draftName || cloudName === "-" || draftName === "-") return false;
+            return cloudName !== draftName;
+        }
+
+        async function ensureCreateIdAvailable(id, draftName) {
+            const { data, error } = await supabaseClient
+                .from("demplot_monitoring")
+                .select('ID_Demplot, created_by, "Nama Pemilik Demplot"')
+                .eq("ID_Demplot", id)
+                .limit(1);
+            if (error) throw error;
+            const row = data && data[0];
+            if (!row || !createIdTakenByOther(row, { nama_pemilik: draftName, last_updated_by: currentUserName })) return id;
+            const prefix = String(id).replace(/_(\d+)$/, "");
+            if (!prefix || prefix === id) return id;
+            const nextId = await allocateNextId(prefix);
+            return nextId && nextId !== id ? nextId : id;
+        }
+
         async function findNextEmptyId(prefix) {
             setLoading(true, "Mencari Slot ID...");
             try {
-                const [cloudIds, localPending] = await Promise.all([
-                    fetchCloudIdsByPrefix(prefix),
-                    getAllPending()
-                ]);
-                const localIds = localPending.map(p => p.id_demplot);
-                const nextNum = firstMissingSequenceNumber([...cloudIds, ...localIds], prefix);
-                document.getElementById("idDemplot").value = `${prefix}_${String(nextNum).padStart(3, "0")}`;
+                const nextId = await allocateNextId(prefix);
+                document.getElementById("idDemplot").value = nextId;
+                applyFormIntent("create");
             } catch (e) {
                 console.error("SMART_ID", e);
                 document.getElementById("idDemplot").value = "";
+                applyFormIntent("empty");
                 showErrorModal(
                     "Gagal membaca urutan ID dari Supabase. ID tidak dibuat untuk mencegah duplikasi.\n\n" +
                     (e.message || "Periksa koneksi internet lalu coba lagi.")
@@ -828,9 +897,13 @@
                 async (pos) => {
                     const lat = pos.coords.latitude;
                     const lng = pos.coords.longitude;
+                    const accuracy = pos.coords.accuracy;
                     lastDetectedLat = lat;
                     lastDetectedLng = lng;
                     await generateSmartId(lat, lng);
+                    if (Number.isFinite(accuracy) && accuracy > 50) {
+                        showToast(`Akurasi GPS ±${Math.round(accuracy)} m. Cek nama pemilik sebelum simpan.`, 4200);
+                    }
                 },
                 (err) => {
                     setLoading(false);
@@ -888,15 +961,19 @@
                             p4: item.p4,
                             p5: item.p5,
                             keterangan: item.keterangan,
-                            photos: item.photos || []
+                            photos: item.photos || [],
+                            intent: item.intent || "",
+                            _fromLocal: true
                         });
                     }
                 }
 
-                // Unik berdasarkan ID_Demplot
+                // Unik berdasarkan ID_Demplot. Draft lokal menang agar suntingan
+                // yang belum terkirim tidak tertutup data server.
                 const uniqueMap = new Map();
                 for (const rec of collected) {
-                    if (!uniqueMap.has(rec.id_demplot)) uniqueMap.set(rec.id_demplot, rec);
+                    const prev = uniqueMap.get(rec.id_demplot);
+                    if (!prev || rec._fromLocal) uniqueMap.set(rec.id_demplot, rec);
                 }
                 const uniqueMatches = Array.from(uniqueMap.values());
 
@@ -1086,10 +1163,14 @@
         }
 
         async function onProvinceChanged(pid) {
+            document.getElementById("idDemplot").value = "";
+            applyFormIntent("empty");
             await loadCities(pid);
         }
 
         async function onCityChanged(cid) {
+            document.getElementById("idDemplot").value = "";
+            applyFormIntent("empty");
             await loadDistricts(cid);
         }
 
@@ -1189,15 +1270,21 @@
 
         function getFullProvince(shortProv) {
             const map = {
-                "JATIM": "Jawa Timur", "JATENG": "Jawa Tengah", "JABAR": "Jawa Barat",
-                "DKI": "DKI Jakarta", "DIY": "DI Yogyakarta", "NTB": "Nusa Tenggara Barat",
-                "NTT": "Nusa Tenggara Timur", "SUMUT": "Sumatera Utara", "SUMBAR": "Sumatera Barat",
-                "SUMSEL": "Sumatera Selatan", "KALBAR": "Kalimantan Barat", "KALTENG": "Kalimantan Tengah",
-                "KALSEL": "Kalimantan Selatan", "KALTIM": "Kalimantan Timur", "KALTARA": "Kalimantan Utara",
+                "ACEH": "Aceh",
+                "SUMUT": "Sumatera Utara", "SUMBAR": "Sumatera Barat", "RIAU": "Riau",
+                "JAMBI": "Jambi", "SUMSEL": "Sumatera Selatan", "BENGKULU": "Bengkulu",
+                "LAMPUNG": "Lampung", "BABEL": "Kepulauan Bangka Belitung", "KEPRI": "Kepulauan Riau",
+                "DKI": "DKI Jakarta", "JABAR": "Jawa Barat", "JATENG": "Jawa Tengah",
+                "DIY": "DI Yogyakarta", "JATIM": "Jawa Timur", "BANTEN": "Banten", "BALI": "Bali",
+                "NTB": "Nusa Tenggara Barat", "NTT": "Nusa Tenggara Timur",
+                "KALBAR": "Kalimantan Barat", "KALTENG": "Kalimantan Tengah", "KALSEL": "Kalimantan Selatan",
+                "KALTIM": "Kalimantan Timur", "KALTARA": "Kalimantan Utara",
                 "SULUT": "Sulawesi Utara", "SULTENG": "Sulawesi Tengah", "SULSEL": "Sulawesi Selatan",
-                "SULTRA": "Sulawesi Tenggara", "SULBAR": "Sulawesi Barat", "MALUT": "Maluku Utara",
-                "PABAR": "Papua Barat", "PAPBAR": "Papua Barat", "BABEL": "Kepulauan Bangka Belitung",
-                "KEPRI": "Kepulauan Riau"
+                "SULTRA": "Sulawesi Tenggara", "GORONTALO": "Gorontalo", "SULBAR": "Sulawesi Barat",
+                "MALUKU": "Maluku", "MALUT": "Maluku Utara",
+                "PAPUA": "Papua", "PABAR": "Papua Barat", "PAPBAR": "Papua Barat",
+                "PAPSEL": "Papua Selatan", "PAPTENG": "Papua Tengah",
+                "PAPEG": "Papua Pegunungan", "PAPBARDAYA": "Papua Barat Daya"
             };
             const upper = String(shortProv || "").toUpperCase();
             return map[upper] || String(shortProv || "").replace(/([a-z])([A-Z]+)/g, "$1 $2");
@@ -1220,15 +1307,16 @@
                 "PAPUA BARAT": "Papbar", "PAPUA SELATAN": "Papsel", "PAPUA TENGAH": "Papteng",
                 "PAPUA PEGUNUNGAN": "Papeg", "PAPUA BARAT DAYA": "PapbarDaya"
             };
-            for (const [k, v] of Object.entries(map)) {
-                if (n.includes(k)) return v;
+            const keys = Object.keys(map).sort((a, b) => b.length - a.length);
+            for (const k of keys) {
+                if (n.includes(k)) return map[k];
             }
             return toPascalCaseID(fullName);
         }
 
         // ==================== SUBMIT DATA (OFFLINE FIRST + AUTO SYNC) ====================
         async function submitData() {
-            const id = document.getElementById("idDemplot").value.trim();
+            let id = document.getElementById("idDemplot").value.trim();
             if (!id) {
                 showToast("ID Demplot Wajib Diisi!");
                 return;
@@ -1239,6 +1327,23 @@
             setLoading(true, "Menyimpan ke Memori...");
 
             try {
+                let idAdjustedFrom = "";
+                if (formIntent === "create" && navigator.onLine) {
+                    setLoading(true, "Memastikan ID belum terpakai...");
+                    try {
+                        const draftName = document.getElementById("namaPemilik").value.trim();
+                        const confirmed = await ensureCreateIdAvailable(id, draftName);
+                        if (confirmed && confirmed !== id) {
+                            idAdjustedFrom = id;
+                            id = confirmed;
+                            document.getElementById("idDemplot").value = id;
+                        }
+                    } catch (err) {
+                        console.warn("ID recheck skipped", err);
+                    }
+                }
+
+                setLoading(true, "Menyimpan ke Memori...");
                 const activePhotos = photoSlots.filter(Boolean);
                 const payload = {
                     id_demplot: id,
@@ -1256,12 +1361,17 @@
                     keterangan: document.getElementById("keterangan").value.trim(),
                     last_updated_by: currentUserName,
                     photos: activePhotos,
+                    intent: formIntent === "create" ? "create" : "update",
                     timestamp: Date.now()
                 };
 
                 await saveToPending(payload);
                 resetForm(false);
-                showToast("Tersimpan di HP (Draft)");
+                if (idAdjustedFrom) {
+                    showToast(`Tersimpan di HP. ID ${idAdjustedFrom} sudah terpakai, diganti ${id}.`, 4000);
+                } else {
+                    showToast("Tersimpan di HP (Draft)");
+                }
 
                 if (navigator.onLine) {
                     const syncResult = await processPendingQueue((msg) => setLoading(true, msg));
@@ -1280,13 +1390,16 @@
 
         // ==================== UPLOAD DRIVE & SYNC SUPABASE ====================
         async function uploadToDrive(dataUrl, fileName) {
+            const controller = new AbortController();
+            const timer = setTimeout(() => controller.abort(), 50000);
             try {
                 const base64 = dataUrl.includes(",") ? dataUrl.split(",")[1] : dataUrl;
                 const res = await fetch(GAS_URL, {
                     method: "POST",
                     headers: { "Content-Type": "text/plain;charset=utf-8" },
                     redirect: "follow",
-                    body: JSON.stringify({ filename: fileName, image: base64 })
+                    body: JSON.stringify({ filename: fileName, image: base64 }),
+                    signal: controller.signal
                 });
                 if (!res.ok) return null;
                 const j = await res.json();
@@ -1294,6 +1407,8 @@
             } catch (e) {
                 console.error("DRIVE_UPLOAD", e);
                 return null;
+            } finally {
+                clearTimeout(timer);
             }
         }
 
@@ -1313,7 +1428,7 @@
                         const batch = pendingIds.slice(i, i + 100);
                         const { data, error } = await supabaseClient
                             .from("demplot_monitoring")
-                            .select('ID_Demplot, created_by, "Luas Potensi Pasar"')
+                            .select('ID_Demplot, created_by, "Nama Pemilik Demplot", "Luas Potensi Pasar"')
                             .in("ID_Demplot", batch);
                         if (error) throw error;
                         (data || []).forEach((row) => {
@@ -1328,13 +1443,45 @@
                 let successCount = 0;
                 let failCount = 0;
                 let lastSyncError = "";
+                const movedNotes = [];
 
-                for (const item of pending) {
+                for (const rawItem of pending) {
+                    let item = rawItem;
                     try {
                         if (!item.id_demplot) {
                             failCount++;
                             lastSyncError = "Ada draft dengan ID kosong.";
                             continue;
+                        }
+
+                        if (item.intent === "create") {
+                            const taken = cloudMetaById.get(item.id_demplot);
+                            if (taken && createIdTakenByOther(taken, item)) {
+                                const prefix = String(item.id_demplot).replace(/_(\d+)$/, "");
+                                if (!prefix || prefix === item.id_demplot) {
+                                    failCount++;
+                                    lastSyncError = `ID ${item.id_demplot} sudah dipakai dan tidak bisa dipindah.`;
+                                    continue;
+                                }
+                                let newId = "";
+                                try {
+                                    newId = await allocateNextId(prefix);
+                                } catch (err) {
+                                    failCount++;
+                                    lastSyncError = err.message || "Gagal mencari ID pengganti.";
+                                    continue;
+                                }
+                                if (!newId || newId === item.id_demplot) {
+                                    failCount++;
+                                    lastSyncError = `ID ${item.id_demplot} sudah dipakai petugas lain.`;
+                                    continue;
+                                }
+                                const relocated = { ...item, id_demplot: newId };
+                                await saveToPending(relocated);
+                                await deleteFromPending(item.id_demplot);
+                                movedNotes.push(`${item.id_demplot} → ${newId}`);
+                                item = relocated;
+                            }
                         }
 
                         onProgress(`Upload Foto: ${item.id_demplot}...`);
@@ -1418,9 +1565,10 @@
                 }
 
                 await refreshPendingUI();
+                const movedText = movedNotes.length ? ` ID digeser: ${movedNotes.join(", ")}.` : "";
                 return failCount === 0
-                    ? `Sinkronisasi Selesai (${successCount} berhasil)`
-                    : `Berhasil: ${successCount} | Gagal: ${failCount}. ${lastSyncError}`;
+                    ? `Sinkronisasi Selesai (${successCount} berhasil).${movedText}`
+                    : `Berhasil: ${successCount} | Gagal: ${failCount}. ${lastSyncError}${movedText}`;
             } finally {
                 isSyncing = false;
             }
@@ -1438,7 +1586,7 @@
                 summary.textContent = "Semua data sudah berhasil terupload ke server.";
                 retryBtn.classList.add("hidden");
             } else {
-                summary.textContent = `Ada ${pendingCacheList.length} data yang belum masuk Supabase. Ketuk ikon pensil untuk mengedit luas & potensi lahan.`;
+                summary.textContent = `Ada ${pendingCacheList.length} data yang belum masuk Supabase. Buka untuk perbaiki isi, Luas untuk hektar, atau Hapus draft.`;
                 retryBtn.classList.remove("hidden");
 
                 pendingCacheList.forEach((item) => {
@@ -1451,12 +1599,29 @@
                             <div class="text-[11px] text-blue-600 font-semibold">Luas: ${escapeHtml(item.luasan || "0")} Ha | Potensi: ${escapeHtml(item.luas_potensi || "-")} Ha</div>
                         </div>
                     `;
+                    const actions = document.createElement("div");
+                    actions.className = "flex flex-col gap-1 shrink-0";
+
+                    const openBtn = document.createElement("button");
+                    openBtn.type = "button";
+                    openBtn.className = "h-8 px-2.5 rounded-lg bg-emerald-600 text-white text-[11px] font-bold";
+                    openBtn.textContent = "Buka";
+                    openBtn.onclick = () => loadDraftIntoForm(item);
+
                     const editBtn = document.createElement("button");
                     editBtn.type = "button";
-                    editBtn.className = "w-9 h-9 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0";
-                    editBtn.innerHTML = `<i class="fas fa-pen text-xs"></i>`;
+                    editBtn.className = "h-8 px-2.5 rounded-lg bg-blue-50 text-blue-600 text-[11px] font-bold";
+                    editBtn.textContent = "Luas";
                     editBtn.onclick = () => openEditDraftModal(item);
-                    card.appendChild(editBtn);
+
+                    const delBtn = document.createElement("button");
+                    delBtn.type = "button";
+                    delBtn.className = "h-8 px-2.5 rounded-lg bg-red-50 text-red-600 text-[11px] font-bold";
+                    delBtn.textContent = "Hapus";
+                    delBtn.onclick = () => deleteDraftItem(item.id_demplot);
+
+                    actions.append(openBtn, editBtn, delBtn);
+                    card.appendChild(actions);
                     list.appendChild(card);
                 });
             }
@@ -1466,6 +1631,19 @@
 
         function closeDraftModal() {
             document.getElementById("draftModal").classList.add("hidden");
+        }
+
+        async function loadDraftIntoForm(item) {
+            closeDraftModal();
+            const intent = item.intent === "create" ? "create" : (item.intent === "update" ? "update" : "legacy");
+            await fillFormData(item, "Draft dimuat: " + item.id_demplot, intent);
+        }
+
+        async function deleteDraftItem(id) {
+            if (!confirm("Hapus draft " + id + " dari HP?\nData ini belum masuk server dan tidak bisa dikembalikan.")) return;
+            await deleteFromPending(id);
+            await openDraftModal();
+            showToast("Draft dihapus dari HP.");
         }
 
         function openEditDraftModal(item) {
