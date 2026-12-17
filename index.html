@@ -338,6 +338,7 @@
         const SB_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFkbHN5eXVhbGF0ZWx3d2tmdHlmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzEwMDY3MzcsImV4cCI6MjA4NjU4MjczN30.QG7BL1d5OORWX6U6TGvz5-1IgjjsT8xexGUwwKM8AH4";
         const GAS_URL = "https://script.google.com/macros/s/AKfycbyIfannGC5N-oykQAiRXfL4d62txBsxM1upcao6qkuuBFV9l9AyoRnBYsnAcwCj8TFfmA/exec";
         const WILAYAH_API = "https://www.emsifa.com/api-wilayah-indonesia/api";
+        const NEARBY_RADIUS_METERS = 50;
 
         const supabaseClient = supabase.createClient(SB_URL, SB_ANON_KEY, {
             auth: { detectSessionInUrl: true, persistSession: true, flowType: "implicit" }
@@ -348,6 +349,7 @@
         let isPasswordRecoveryMode = false;
         let recoveryEmail = "";
         let isSyncing = false;
+        let isDetectingGps = false;
 
         let currentNearbyRecords = [];
         let pendingCacheList = [];
@@ -900,13 +902,13 @@
                 return true;
             }
 
-            // Jika petugas & nama sama tetapi koordinat fisik berbeda (>10m), anggap lahan berbeda
-            // agar tidak saling menimpa dari dua perangkat milik petugas yang sama.
+            // Ambang 50m (sama dengan radius pencarian GPS) agar deviasi GPS HP 15-40m
+            // saat unggah ulang tidak memicu pembuatan demplot ganda.
             const cloudCoords = extractCoords(existingRow["Lokasi Demplot"] || existingRow.lokasi);
             const draftCoords = extractCoords(item && item.lokasi);
             if (cloudCoords && draftCoords) {
                 const dist = getDistanceInMeters(cloudCoords.lat, cloudCoords.lng, draftCoords.lat, draftCoords.lng);
-                if (dist > 10) return true;
+                if (dist > NEARBY_RADIUS_METERS) return true;
             }
 
             return false;
@@ -958,25 +960,38 @@
                 showToast("Browser tidak mendukung GPS.");
                 return;
             }
+            if (isDetectingGps) return;
+            isDetectingGps = true;
             setLoading(true, "Mencari GPS...");
-            navigator.geolocation.getCurrentPosition(
-                async (pos) => {
-                    const lat = pos.coords.latitude;
-                    const lng = pos.coords.longitude;
-                    const accuracy = pos.coords.accuracy;
-                    lastDetectedLat = lat;
-                    lastDetectedLng = lng;
-                    await generateSmartId(lat, lng);
-                    if (Number.isFinite(accuracy) && accuracy > 50) {
-                        showToast(`Akurasi GPS ±${Math.round(accuracy)} m. Cek nama pemilik sebelum simpan.`, 4200);
-                    }
-                },
-                (err) => {
-                    setLoading(false);
-                    showErrorModal("GPS Error: " + err.message + "\n\nPastikan Layanan Lokasi aktif dan izinkan akses lokasi di Safari.");
-                },
-                { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
-            );
+            try {
+                navigator.geolocation.getCurrentPosition(
+                    async (pos) => {
+                        try {
+                            const lat = pos.coords.latitude;
+                            const lng = pos.coords.longitude;
+                            const accuracy = pos.coords.accuracy;
+                            lastDetectedLat = lat;
+                            lastDetectedLng = lng;
+                            await generateSmartId(lat, lng);
+                            if (Number.isFinite(accuracy) && accuracy > NEARBY_RADIUS_METERS) {
+                                showToast(`Akurasi GPS ±${Math.round(accuracy)} m. Cek nama pemilik sebelum simpan.`, 4200);
+                            }
+                        } finally {
+                            isDetectingGps = false;
+                        }
+                    },
+                    (err) => {
+                        isDetectingGps = false;
+                        setLoading(false);
+                        showErrorModal("GPS Error: " + err.message + "\n\nPastikan Layanan Lokasi aktif dan izinkan akses lokasi di Safari.");
+                    },
+                    { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
+                );
+            } catch (e) {
+                isDetectingGps = false;
+                setLoading(false);
+                showErrorModal("GPS Error: " + (e.message || e));
+            }
         }
 
         async function generateSmartId(lat, lng) {
@@ -991,7 +1006,7 @@
                     for (const cand of cloudCandidates) {
                         const coords = extractCoords(cand["Lokasi Demplot"]);
                         if (!coords || !cand["ID_Demplot"]) continue;
-                        if (getDistanceInMeters(lat, lng, coords.lat, coords.lng) <= 50) {
+                        if (getDistanceInMeters(lat, lng, coords.lat, coords.lng) <= NEARBY_RADIUS_METERS) {
                             matchedCloudIds.push(cand["ID_Demplot"]);
                         }
                     }
@@ -1012,7 +1027,7 @@
                 for (const item of localList) {
                     const coords = extractCoords(item.lokasi);
                     if (!coords) continue;
-                    if (getDistanceInMeters(lat, lng, coords.lat, coords.lng) <= 50) {
+                    if (getDistanceInMeters(lat, lng, coords.lat, coords.lng) <= NEARBY_RADIUS_METERS) {
                         collected.push({
                             id_demplot: item.id_demplot,
                             nama_pemilik: item.nama_pemilik,
@@ -1648,7 +1663,8 @@
                         };
 
                         // Gunakan INSERT + retry 23505 hanya untuk data create yang belum ada di server.
-                        // Jika sudah ada dan milik petugas sendiri di titik sama (jalur ulang-unggah), atau mode update/legacy, tetap UPSERT.
+                        // Jika sudah ada dan milik petugas sendiri di titik sama (<= 50m, jalur ulang-unggah),
+                        // atau mode update/legacy, tetap UPSERT.
                         const shouldInsertNew = item.intent === "create" && !existingRow;
                         if (shouldInsertNew) {
                             const MAX_INSERT_ATTEMPTS = 3;
@@ -2094,6 +2110,10 @@
                     });
                     session = otpRes ? otpRes.session : null;
                 }
+                if (!session && searchParams.get("code")) {
+                    const { data: codeRes } = await supabaseClient.auth.exchangeCodeForSession(searchParams.get("code"));
+                    session = codeRes ? codeRes.session : null;
+                }
                 if (session) {
                     openResetPasswordScreen(session.user ? session.user.email : "");
                 } else {
@@ -2106,15 +2126,15 @@
                 return;
             }
 
-            // Fallback PKCE (?code=...) jika Supabase mengirim flow code untuk recovery
+            // Fallback PKCE (?code=...): hanya masuk layar reset jika event PASSWORD_RECOVERY terpicu;
+            // selain itu (mis. konfirmasi akun) langsung masuk ke aplikasi.
             const authCode = searchParams.get("code");
             if (authCode) {
                 const { data: codeRes, error: codeErr } = await supabaseClient.auth.exchangeCodeForSession(authCode);
                 clearAuthUrlParams();
                 if (isPasswordRecoveryMode) return;
                 if (!codeErr && codeRes && codeRes.session) {
-                    isPasswordRecoveryMode = true;
-                    openResetPasswordScreen(codeRes.session.user ? codeRes.session.user.email : "");
+                    await enterAppWithSession(codeRes.session);
                     return;
                 }
             }
